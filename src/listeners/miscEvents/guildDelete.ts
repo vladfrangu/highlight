@@ -1,8 +1,9 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import { TimestampStyles, time, type Guild } from 'discord.js';
+import { type Guild } from 'discord.js';
 import { useGuildJoinLeaveWebhook } from '#hooks/useGuildJoinLeaveWebhook';
-import { createInfoEmbed } from '#utils/embeds';
+import { ComponentsV2Flags } from '#utils/components';
+import { createGuildNotification } from '#utils/guildNotifications';
 import { pluralize } from '#utils/misc';
 
 @ApplyOptions<Listener.Options>({
@@ -23,31 +24,11 @@ export class GuildDeleteListener extends Listener<typeof Events.GuildDelete> {
 			)}) with ${colors.green(guild.memberCount.toLocaleString())} ${memberLabel}`,
 		);
 
-		const embed = createInfoEmbed(`Application removed from guild: ${guild.name} (${guild.id})`)
-			.setFields([
-				{
-					name: 'Member count',
-					value: `**${guild.memberCount.toLocaleString()}** ${memberLabel}`,
-					inline: true,
-				},
-				{
-					name: 'Created at',
-					value: `${time(
-						guild.createdTimestamp,
-						TimestampStyles.ShortDateTime,
-					)} (${guild.createdAt.toISOString()})`,
-					inline: true,
-				},
-			])
-			.setAuthor({
-				name: client.user!.tag,
-				iconURL: client.user!.displayAvatarURL(),
-			});
-
-		if (guild.icon) {
-			embed.setThumbnail(guild.iconURL()!);
-		}
-
-		await webhook.send({ embeds: [embed], avatarURL: client.user!.displayAvatarURL(), username: 'Guild left' });
+		await webhook.send({
+			components: [createGuildNotification('Application removed from guild', guild)],
+			flags: ComponentsV2Flags,
+			avatarURL: client.user!.displayAvatarURL(),
+			username: 'Guild left',
+		});
 	}
 }

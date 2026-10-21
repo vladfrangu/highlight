@@ -1,9 +1,10 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import { TimestampStyles, time, type Guild } from 'discord.js';
+import { type Guild } from 'discord.js';
 import { ensureGuild } from '#generated/prisma/sql';
 import { useGuildJoinLeaveWebhook } from '#hooks/useGuildJoinLeaveWebhook';
-import { createInfoEmbed } from '#utils/embeds';
+import { ComponentsV2Flags } from '#utils/components';
+import { createGuildNotification } from '#utils/guildNotifications';
 import { pluralize } from '#utils/misc';
 import { getUserTag } from '#utils/userTags';
 
@@ -32,36 +33,11 @@ export class GuildCreateListener extends Listener<typeof Events.GuildCreate> {
 			)}`,
 		);
 
-		const embed = createInfoEmbed(`Application added to guild: ${guild.name} (${guild.id})`)
-			.setFields(
-				{
-					name: 'Member count',
-					value: `**${guild.memberCount.toLocaleString()}** ${memberLabel}`,
-					inline: true,
-				},
-				{
-					name: 'Created at',
-					value: `${time(
-						guild.createdTimestamp,
-						TimestampStyles.ShortDateTime,
-					)} (${guild.createdAt.toISOString()})`,
-					inline: true,
-				},
-				{
-					name: 'Owner',
-					value: getUserTag(owner),
-					inline: true,
-				},
-			)
-			.setAuthor({
-				name: client.user!.tag,
-				iconURL: client.user!.displayAvatarURL(),
-			});
-
-		if (guild.icon) {
-			embed.setThumbnail(guild.iconURL());
-		}
-
-		await webhook.send({ embeds: [embed], avatarURL: client.user!.displayAvatarURL(), username: 'Guild joined' });
+		await webhook.send({
+			components: [createGuildNotification('Application added to guild', guild, owner)],
+			flags: ComponentsV2Flags,
+			avatarURL: client.user!.displayAvatarURL(),
+			username: 'Guild joined',
+		});
 	}
 }

@@ -1,7 +1,7 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { bold, inlineCode, italic, type Message } from 'discord.js';
-import { createInfoEmbed } from '#utils/embeds';
+import { ComponentsV2Flags, createInfoContainer } from '#utils/components';
 
 const phrases = [
 	"It's dangerous to go alone, let me help you...",
@@ -25,20 +25,19 @@ export class MentionPrefixOnly extends Listener<typeof Events.MentionPrefixOnly>
 		const randomEntry = phrases.at(Math.floor(Math.random() * phrases.length)) ?? amnesia;
 
 		await message.reply({
-			embeds: [
-				createInfoEmbed(
+			components: [
+				createInfoContainer(
 					[
 						italic(randomEntry),
 						'',
-						`If you don't remember what commands I have, run my ${bold(
-							inlineCode('/help'),
-						)} slash command!`,
+						`If you don't remember what commands I have, run my ${bold(inlineCode('/help'))} slash command!`,
 						`If that doesn't work, try ${bold(
 							inlineCode(`@${this.container.client.user!.username} help`),
 						)}!`,
 					].join('\n'),
 				),
 			],
+			flags: ComponentsV2Flags,
 		});
 	}
 }

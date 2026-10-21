@@ -1,9 +1,9 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import type { ButtonBuilder, Message } from 'discord.js';
-import { ActionRowBuilder, hyperlink } from 'discord.js';
+import type { Message } from 'discord.js';
+import { hyperlink } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { createInfoEmbed } from '#utils/embeds';
+import { EphemeralComponentsV2Flags, createInfoContainer, createSection } from '#utils/components';
 import { InviteButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
@@ -26,12 +26,13 @@ export class InviteCommand extends Command {
 		messageOrInteraction: Command.ChatInputCommandInteraction<'cached'> | Message,
 		isMessage: boolean,
 	) {
-		const embed = createInfoEmbed(
-			[
-				'Click the button below to add me to your server! 😄 🎉',
+		const container = createInfoContainer().addSectionComponents(
+			createSection(
+				InviteButton,
+				'Click the button to add me to your server! 😄 🎉',
 				'',
 				`If that didn't work, try clicking ${hyperlink('here', this.container.clientInvite)} instead.`,
-			].join('\n'),
+			),
 		);
 
 		await messageOrInteraction.reply(
@@ -39,11 +40,7 @@ export class InviteCommand extends Command {
 				commandName: this.name,
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
-				options: {
-					embeds: [embed],
-					ephemeral: true,
-					components: [new ActionRowBuilder<ButtonBuilder>().setComponents(InviteButton)],
-				},
+				options: { components: [container], flags: EphemeralComponentsV2Flags },
 			}),
 		);
 	}

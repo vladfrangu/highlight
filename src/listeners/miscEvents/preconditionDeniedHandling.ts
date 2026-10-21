@@ -9,26 +9,28 @@ import type {
 	MessageCommandDeniedPayload,
 } from '@sapphire/framework';
 import type { BaseMessageOptions, InteractionReplyOptions, MessageCreateOptions } from 'discord.js';
-import { createErrorEmbed } from '#utils/embeds';
+import { ComponentsV2Flags, EphemeralComponentsV2Flags, createErrorContainer } from '#utils/components';
 
 @ApplyOptions<Listener.Options>({ name: 'MessageCommandDenied', event: Events.MessageCommandDenied })
 export class MessageCommandDenied extends Listener<typeof Events.MessageCommandDenied> {
 	public override async run(error: UserError, { message }: MessageCommandDeniedPayload) {
-		await makeAndSendDeniedEmbed<MessageCreateOptions>(error, async (options) => message.reply(options));
+		await makeAndSendDeniedMessage<MessageCreateOptions>(error, async (options) =>
+			message.reply({ ...options, flags: ComponentsV2Flags }),
+		);
 	}
 }
 
 @ApplyOptions<Listener.Options>({ name: 'ChatInputCommandDenied', event: Events.ChatInputCommandDenied })
 export class ChatInputCommandDenied extends Listener<typeof Events.ChatInputCommandDenied> {
 	public override async run(error: UserError, { interaction }: ChatInputCommandDeniedPayload) {
-		await makeAndSendDeniedEmbed<InteractionReplyOptions>(error, async (options) => {
+		await makeAndSendDeniedMessage<InteractionReplyOptions>(error, async (options) => {
 			if (interaction.replied) {
-				return interaction.followUp({ ...options, ephemeral: true });
+				return interaction.followUp({ ...options, flags: EphemeralComponentsV2Flags });
 			} else if (interaction.deferred) {
-				return interaction.editReply(options as never);
+				return interaction.editReply({ ...options, flags: ComponentsV2Flags } as never);
 			}
 
-			return interaction.reply({ ...options, ephemeral: true });
+			return interaction.reply({ ...options, flags: EphemeralComponentsV2Flags });
 		});
 	}
 }
@@ -36,23 +38,23 @@ export class ChatInputCommandDenied extends Listener<typeof Events.ChatInputComm
 @ApplyOptions<Listener.Options>({ name: 'ContextMenuCommandDenied', event: Events.ContextMenuCommandDenied })
 export class ContextMenuCommandDenied extends Listener<typeof Events.ContextMenuCommandDenied> {
 	public override async run(error: UserError, { interaction }: ContextMenuCommandDeniedPayload) {
-		await makeAndSendDeniedEmbed<InteractionReplyOptions>(error, async (options) => {
+		await makeAndSendDeniedMessage<InteractionReplyOptions>(error, async (options) => {
 			if (interaction.replied) {
-				return interaction.followUp({ ...options, ephemeral: true });
+				return interaction.followUp({ ...options, flags: EphemeralComponentsV2Flags });
 			} else if (interaction.deferred) {
-				return interaction.editReply(options as never);
+				return interaction.editReply({ ...options, flags: ComponentsV2Flags } as never);
 			}
 
-			return interaction.reply({ ...options, ephemeral: true });
+			return interaction.reply({ ...options, flags: EphemeralComponentsV2Flags });
 		});
 	}
 }
 
-async function makeAndSendDeniedEmbed<Options extends BaseMessageOptions>(
+async function makeAndSendDeniedMessage<Options extends BaseMessageOptions>(
 	error: UserError,
 	callback: (options: Options) => Awaitable<unknown>,
 ) {
-	const errorEmbed = createErrorEmbed(`🙈 You cannot run this command! ${error.message}`);
+	const container = createErrorContainer(`🙈 You cannot run this command! ${error.message}`);
 
-	await callback({ embeds: [errorEmbed] } as never);
+	await callback({ components: [container] } as never);
 }
