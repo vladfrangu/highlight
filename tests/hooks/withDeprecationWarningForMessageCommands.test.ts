@@ -1,6 +1,7 @@
 import {
 	ButtonBuilder,
 	ButtonStyle,
+	Collection,
 	ContainerBuilder,
 	MessageFlags,
 	OAuth2Routes,
@@ -8,6 +9,7 @@ import {
 	PermissionFlagsBits,
 	PermissionsBitField,
 	bold,
+	chatInputApplicationCommandMention,
 	hyperlink,
 	inlineCode,
 } from 'discord.js';
@@ -43,7 +45,32 @@ vi.mock('@sapphire/framework', async (importActual) => {
 		},
 	);
 
-	return { ...actual, container: { client: { generateInvite } } };
+	// Only the `test` command is registered globally, `guild-test` is only registered in guild `1`
+	const commands = new Map([
+		[
+			'test',
+			{
+				applicationCommandRegistry: {
+					globalChatInputCommandIds: new Set(['100']),
+					guildIdToChatInputCommandIds: new Collection(),
+				},
+			},
+		],
+		[
+			'guild-test',
+			{
+				applicationCommandRegistry: {
+					globalChatInputCommandIds: new Set(),
+					guildIdToChatInputCommandIds: new Collection([['1', new Set(['200'])]]),
+				},
+			},
+		],
+	]);
+
+	return {
+		...actual,
+		container: { client: { generateInvite }, stores: new Map([['commands', commands]]) },
+	};
 });
 
 const { container } = await import('@sapphire/framework');
@@ -74,7 +101,7 @@ const authButton = new ButtonBuilder()
 const noticeLines = [
 	'# -# Did you know?',
 	`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-	`-# You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
+	`-# You should use the ${chatInputApplicationCommandMention('test', '100')} slash command instead!`,
 ];
 
 const reauthorizeLine = `-# If you don't see the slash commands popping up when you type ${bold(
@@ -91,6 +118,16 @@ describe('message command deprecation hooks', () => {
 			expect(createDeprecationNotice('test', invite).toJSON().content).toEqual(
 				[...noticeLines, reauthorizeLine].join('\n'),
 			);
+		});
+
+		test('given a command only registered in the guild, it should mention the guild command', () => {
+			expect(createDeprecationNotice('guild-test', null, '1').toJSON().content).toContain(
+				chatInputApplicationCommandMention('guild-test', '200'),
+			);
+		});
+
+		test('given an unregistered command, it should fall back to inline code', () => {
+			expect(createDeprecationNotice('unknown').toJSON().content).toContain(bold(inlineCode('/unknown')));
 		});
 	});
 

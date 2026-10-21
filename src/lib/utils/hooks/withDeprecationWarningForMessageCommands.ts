@@ -14,14 +14,19 @@ import {
 	type MessageFlagsResolvable,
 	type WebhookMessageEditOptions,
 } from 'discord.js';
+import { resolveCommandMention } from '#utils/commandMentions';
 import { createInfoContainer, createSeparator, createText } from '#utils/components';
 import { inviteOptions } from '#utils/misc';
 
-export function createDeprecationNotice(commandName: string, reauthorizeUrl: string | null = null) {
+export function createDeprecationNotice(
+	commandName: string,
+	reauthorizeUrl: string | null = null,
+	guildId: string | null = null,
+) {
 	return createText(
 		'# -# Did you know?',
 		`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-		`-# You should use the ${bold(inlineCode(`/${commandName}`))} slash command instead!`,
+		`-# You should use the ${resolveCommandMention(commandName, guildId)} slash command instead!`,
 		...(reauthorizeUrl
 			? [
 					`-# If you don't see the slash commands popping up when you type ${bold(
@@ -42,9 +47,9 @@ export function createReauthorizeButton(reauthorizeUrl: string) {
 		.setEmoji('🤖');
 }
 
-export function createDeprecationSection(commandName: string, reauthorizeUrl: string) {
+export function createDeprecationSection(commandName: string, reauthorizeUrl: string, guildId: string | null = null) {
 	return new SectionBuilder()
-		.addTextDisplayComponents(createDeprecationNotice(commandName, reauthorizeUrl))
+		.addTextDisplayComponents(createDeprecationNotice(commandName, reauthorizeUrl, guildId))
 		.setButtonAccessory(createReauthorizeButton(reauthorizeUrl));
 }
 
@@ -75,7 +80,7 @@ export function withDeprecationWarningForMessageCommands<TOptions extends ReplyO
 		guild: guildId ?? undefined,
 	});
 
-	const notice = createDeprecationSection(commandName, invite);
+	const notice = createDeprecationSection(commandName, invite, guildId);
 
 	const components = [...(options.components ?? [])];
 	const lastContainerIndex = components.findLastIndex((component) => component instanceof ContainerBuilder);
