@@ -234,7 +234,8 @@ export class HelpCommand extends Command {
 									empathyChance
 										? '🍌 Not even the empathy banana knows of a command called'
 										: "👀 I don't know of a command called"
-								} ${bold(inlineCode(input))}. Try running ${resolveCommandMention(
+								} ${bold(inlineCode(input))}.`,
+								`Try running ${resolveCommandMention(
 									this.name,
 									messageOrInteraction.guildId,
 								)} to see all available commands!`,
@@ -373,20 +374,21 @@ export class HelpCommand extends Command {
 				.addTextDisplayComponents(createText(createSubheading('📝 Usage examples'), final));
 		}
 
-		if (['-', '_'].some((char) => command.name.includes(char))) {
-			container
-				.addSeparatorComponents(createSeparator())
-				.addTextDisplayComponents(
-					createText(
-						createSubheading('A note about message based commands and dashes/underscores'),
-						`Since the command name includes a ${bold(inlineCode('-'))} or ${bold(
-							inlineCode('_'),
-						)}, the dashes/underscores are optional in the command name when using message commands. (for example ${bold(
-							inlineCode(command.name),
-						)} can be used as ${bold(inlineCode(command.name.replaceAll(/[_-]/g, '')))} too)`,
-					),
-				);
-		}
+		// TODO: we are dropping msg commands anyways, to be determined if we keep this
+		// if (['-', '_'].some((char) => command.name.includes(char))) {
+		// 	container
+		// 		.addSeparatorComponents(createSeparator())
+		// 		.addTextDisplayComponents(
+		// 			createText(
+		// 				createSubheading('A note about message based commands and dashes/underscores'),
+		// 				`Since the command name includes a ${bold(inlineCode('-'))} or ${bold(
+		// 					inlineCode('_'),
+		// 				)}, the dashes/underscores are optional in the command name when using message commands. (for example ${bold(
+		// 					inlineCode(command.name),
+		// 				)} can be used as ${bold(inlineCode(command.name.replaceAll(/[_-]/g, '')))} too)`,
+		// 			),
+		// 		);
+		// }
 
 		const supportsMessageCommands = command.supportsMessageCommands();
 		const supportsChatInputCommands = command.supportsChatInputCommands();
@@ -400,17 +402,6 @@ export class HelpCommand extends Command {
 						`This command can only be ran via messages (invoke it by using ${bold(
 							inlineCode(`@${this.container.client.user!.username} ${command.name}`),
 						)})`,
-					),
-				);
-		} else if (!supportsMessageCommands && supportsChatInputCommands) {
-			container
-				.addSeparatorComponents(createSeparator())
-				.addTextDisplayComponents(
-					createText(
-						createSubheading('⚠️ Warning ⚠️'),
-						`This command can only be ran via ${
-							Emojis.ChatInputCommands
-						} chat input commands (invoke it by using ${bold(inlineCode(`/${command.name}`))})`,
 					),
 				);
 		}
