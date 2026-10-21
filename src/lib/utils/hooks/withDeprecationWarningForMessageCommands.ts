@@ -1,11 +1,11 @@
 import { container } from '@sapphire/framework';
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	ContainerBuilder,
 	MessageFlags,
 	MessageFlagsBitField,
+	SectionBuilder,
 	bold,
 	hyperlink,
 	inlineCode,
@@ -19,15 +19,15 @@ import { inviteOptions } from '#utils/misc';
 
 export function createDeprecationNotice(commandName: string, reauthorizeUrl: string | null = null) {
 	return createText(
-		`> ${bold('Did you know?')}`,
-		`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-		`> You should use the ${bold(inlineCode(`/${commandName}`))} slash command instead!`,
+		'# -# Did you know?',
+		`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
+		`-# You should use the ${bold(inlineCode(`/${commandName}`))} slash command instead!`,
 		...(reauthorizeUrl
 			? [
-					`> If you don't see the slash commands popping up when you type ${bold(
+					`-# If you don't see the slash commands popping up when you type ${bold(
 						inlineCode(`/${commandName}`),
-					)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-						hyperlink('here to re-authorize', reauthorizeUrl),
+					)}, click the ${bold('Re-authorize')} button (or click ${bold(
+						hyperlink('here', reauthorizeUrl),
 					)}) and try again!`,
 				]
 			: []),
@@ -38,8 +38,14 @@ export function createReauthorizeButton(reauthorizeUrl: string) {
 	return new ButtonBuilder()
 		.setStyle(ButtonStyle.Link)
 		.setURL(reauthorizeUrl)
-		.setLabel('Re-authorize me with slash commands!')
+		.setLabel('Re-authorize')
 		.setEmoji('🤖');
+}
+
+export function createDeprecationSection(commandName: string, reauthorizeUrl: string) {
+	return new SectionBuilder()
+		.addTextDisplayComponents(createDeprecationNotice(commandName, reauthorizeUrl))
+		.setButtonAccessory(createReauthorizeButton(reauthorizeUrl));
 }
 
 type ReplyOptions = InteractionReplyOptions | MessageCreateOptions | WebhookMessageEditOptions;
@@ -69,21 +75,19 @@ export function withDeprecationWarningForMessageCommands<TOptions extends ReplyO
 		guild: guildId ?? undefined,
 	});
 
-	const notice = createDeprecationNotice(commandName, invite);
-	const buttonRow = new ActionRowBuilder<ButtonBuilder>().addComponents(createReauthorizeButton(invite));
+	const notice = createDeprecationSection(commandName, invite);
 
 	const components = [...(options.components ?? [])];
 	const lastContainerIndex = components.findLastIndex((component) => component instanceof ContainerBuilder);
 
 	if (lastContainerIndex === -1) {
-		components.push(createInfoContainer().addTextDisplayComponents(notice).addActionRowComponents(buttonRow));
+		components.push(createInfoContainer().addSectionComponents(notice));
 	} else {
 		const original = components[lastContainerIndex] as ContainerBuilder;
 
 		components[lastContainerIndex] = new ContainerBuilder(original.toJSON())
 			.addSeparatorComponents(createSeparator())
-			.addTextDisplayComponents(notice)
-			.addActionRowComponents(buttonRow);
+			.addSectionComponents(notice);
 	}
 
 	// Messages cannot be ephemeral, and must always be flagged as Components v2

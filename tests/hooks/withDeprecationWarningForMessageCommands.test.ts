@@ -1,5 +1,4 @@
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	ContainerBuilder,
@@ -48,8 +47,12 @@ vi.mock('@sapphire/framework', async (importActual) => {
 });
 
 const { container } = await import('@sapphire/framework');
-const { withDeprecationWarningForMessageCommands, createDeprecationNotice, createReauthorizeButton } =
-	await import('#hooks/withDeprecationWarningForMessageCommands');
+const {
+	withDeprecationWarningForMessageCommands,
+	createDeprecationNotice,
+	createDeprecationSection,
+	createReauthorizeButton,
+} = await import('#hooks/withDeprecationWarningForMessageCommands');
 
 const invite = container.client.generateInvite({
 	scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
@@ -65,22 +68,18 @@ const invite = container.client.generateInvite({
 const authButton = new ButtonBuilder()
 	.setStyle(ButtonStyle.Link)
 	.setURL(invite)
-	.setLabel('Re-authorize me with slash commands!')
+	.setLabel('Re-authorize')
 	.setEmoji('🤖');
 
-const authButtonRow = () => new ActionRowBuilder<ButtonBuilder>().addComponents(authButton);
-
 const noticeLines = [
-	`> ${bold('Did you know?')}`,
-	`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-	`> You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
+	'# -# Did you know?',
+	`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
+	`-# You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
 ];
 
-const reauthorizeLine = `> If you don't see the slash commands popping up when you type ${bold(
+const reauthorizeLine = `-# If you don't see the slash commands popping up when you type ${bold(
 	inlineCode(`/test`),
-)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-	hyperlink('here to re-authorize', invite),
-)}) and try again!`;
+)}, click the ${bold('Re-authorize')} button (or click ${bold(hyperlink('here', invite))}) and try again!`;
 
 describe('message command deprecation hooks', () => {
 	describe('createDeprecationNotice', () => {
@@ -98,6 +97,15 @@ describe('message command deprecation hooks', () => {
 	describe('createReauthorizeButton', () => {
 		test('it should create a link button to the invite', () => {
 			expect(createReauthorizeButton(invite).toJSON()).toEqual(authButton.toJSON());
+		});
+	});
+
+	describe('createDeprecationSection', () => {
+		test('it should put the notice next to the re-authorize button', () => {
+			const section = createDeprecationSection('test', invite).toJSON();
+
+			expect(section.components).toEqual([createDeprecationNotice('test', invite).toJSON()]);
+			expect(section.accessory).toEqual(authButton.toJSON());
 		});
 	});
 
@@ -133,10 +141,7 @@ describe('message command deprecation hooks', () => {
 				expect(result.components).toHaveLength(1);
 				expect(result.components![0]).toBeInstanceOf(ContainerBuilder);
 				expect((result.components![0] as ContainerBuilder).toJSON()).toEqual(
-					createInfoContainer()
-						.addTextDisplayComponents(createDeprecationNotice('test', invite))
-						.addActionRowComponents(authButtonRow())
-						.toJSON(),
+					createInfoContainer().addSectionComponents(createDeprecationSection('test', invite)).toJSON(),
 				);
 			});
 
@@ -156,8 +161,7 @@ describe('message command deprecation hooks', () => {
 				expect((result.components![0] as ContainerBuilder).toJSON()).toEqual(
 					createInfoContainer('Hey there!')
 						.addSeparatorComponents(createSeparator())
-						.addTextDisplayComponents(createDeprecationNotice('test', invite))
-						.addActionRowComponents(authButtonRow())
+						.addSectionComponents(createDeprecationSection('test', invite))
 						.toJSON(),
 				);
 			});
@@ -178,8 +182,7 @@ describe('message command deprecation hooks', () => {
 				expect((result.components![1] as ContainerBuilder).toJSON()).toEqual(
 					createInfoContainer('Second')
 						.addSeparatorComponents(createSeparator())
-						.addTextDisplayComponents(createDeprecationNotice('test', invite))
-						.addActionRowComponents(authButtonRow())
+						.addSectionComponents(createDeprecationSection('test', invite))
 						.toJSON(),
 				);
 			});
