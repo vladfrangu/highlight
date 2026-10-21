@@ -5,8 +5,8 @@
 		<a href="https://discord.gg/C6D9bge">
 			<img src="https://discordapp.com/api/guilds/479665229396049920/embed.png" alt="Discord" />
 		</a>
-		<a href="https://www.patreon.com/kingdgrizzle">
-			<img src="https://img.shields.io/badge/donate-patreon-F96854.svg" alt="Patreon" />
+		<a href="https://github.com/sponsors/vladfrangu">
+			<img src="https://img.shields.io/badge/sponsor-github-EA4AAA.svg" alt="GitHub Sponsors" />
 		</a>
 	</p>
 </div>
