@@ -7,6 +7,7 @@ import { jaroWinkler } from '@skyra/jaro-winkler';
 import type { ApplicationCommandOptionChoiceData, Message } from 'discord.js';
 import { Collection, bold, inlineCode, italic, quote } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
+import { resolveCommandMention } from '#utils/commandMentions';
 import {
 	EphemeralComponentsV2Flags,
 	createErrorContainer,
@@ -233,8 +234,9 @@ export class HelpCommand extends Command {
 									empathyChance
 										? '🍌 Not even the empathy banana knows of a command called'
 										: "👀 I don't know of a command called"
-								} ${bold(inlineCode(input))}. Try running ${bold(
-									inlineCode('/help'),
+								} ${bold(inlineCode(input))}. Try running ${resolveCommandMention(
+									this.name,
+									messageOrInteraction.guildId,
 								)} to see all available commands!`,
 							),
 						],
@@ -246,7 +248,7 @@ export class HelpCommand extends Command {
 			return;
 		}
 
-		const list = orList.format(matches.map((cmd) => bold(inlineCode(cmd.name))));
+		const list = orList.format(matches.map((cmd) => resolveCommandMention(cmd.name, messageOrInteraction.guildId)));
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
@@ -260,7 +262,8 @@ export class HelpCommand extends Command {
 								empathyChance
 									? "🍌 The magnifier broke, but fear not! Empathy banana is here to let you know that I couldn't find a command called"
 									: "🔎 I couldn't find a command called"
-							} ${bold(inlineCode(input))}. Maybe one of these match your search: ${list}`,
+							} ${bold(inlineCode(input))}.`,
+							`Maybe one of these match your search: ${list}`,
 						),
 					],
 					flags: EphemeralComponentsV2Flags,
