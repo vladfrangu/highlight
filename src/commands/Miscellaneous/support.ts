@@ -1,9 +1,9 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import type { ButtonBuilder, Message } from 'discord.js';
-import { ActionRowBuilder, italic } from 'discord.js';
+import type { Message } from 'discord.js';
+import { italic } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { EphemeralComponentsV2Flags, createColorlessContainer } from '#utils/components';
+import { EphemeralComponentsV2Flags, createColorlessContainer, createSection } from '#utils/components';
 import { SupportServerButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
@@ -26,12 +26,13 @@ export class SupportCommand extends Command {
 		messageOrInteraction: Command.ChatInputCommandInteraction | Message,
 		isMessage: boolean,
 	) {
-		const container = createColorlessContainer(
-			[
+		const container = createColorlessContainer().addSectionComponents(
+			createSection(
+				SupportServerButton,
 				italic("It's dangerous to go alone if you are lost..."),
-				"We're here to help you if you need help using Highlight! Just click the button below to join the support server!",
-			].join('\n'),
-		).addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().setComponents(SupportServerButton));
+				"We're here to help you if you need help using Highlight! Just click the button to join the support server!",
+			),
+		);
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
