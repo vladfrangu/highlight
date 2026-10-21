@@ -3,6 +3,7 @@ import { Listener } from '@sapphire/framework';
 import { Time } from '@sapphire/timestamp';
 import type { DiscordAPIError, Message } from 'discord.js';
 import {
+	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	Events,
@@ -17,6 +18,7 @@ import {
 	italic,
 	time,
 } from 'discord.js';
+import { HighlightIgnoreCustomIdActions, HighlightIgnoreIdFactory } from '#customIds/highlight-ignore';
 import { GuildNotificationStyle, type Guild as GuildSetting } from '#generated/prisma/client';
 import { fetchMembersForHighlight } from '#generated/prisma/sql';
 import { WorkerType, type ParsedHighlightData } from '#types/WorkerTypes';
@@ -465,6 +467,34 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
 				),
 			);
+
+		// Step 6.4: Offer one-way ignore shortcuts. The user ones are left out when the guild hides the author
+		const ignoreButton = (action: HighlightIgnoreCustomIdActions, label: string, emoji: string) =>
+			new ButtonBuilder()
+				.setStyle(ButtonStyle.Secondary)
+				.setLabel(label)
+				.setEmoji(emoji)
+				.setCustomId(
+					HighlightIgnoreIdFactory.encodeId({
+						action,
+						guildId: messageThatTriggered.guildId,
+						channelId: messageThatTriggered.channelId,
+						userId: messageThatTriggered.author.id,
+					}).unwrap(),
+				);
+
+		const ignoreRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+			ignoreButton(HighlightIgnoreCustomIdActions.Channel, 'Ignore channel', '🔇'),
+		);
+
+		if (messageAuthorTag !== UnknownUserTag) {
+			ignoreRow.addComponents(
+				ignoreButton(HighlightIgnoreCustomIdActions.User, 'Ignore user here', '🙈'),
+				ignoreButton(HighlightIgnoreCustomIdActions.UserGlobally, 'Ignore user globally', '🌐'),
+			);
+		}
+
+		container.addSeparatorComponents(createSeparator()).addActionRowComponents(ignoreRow);
 
 		// Step 7. Send the message
 		try {
