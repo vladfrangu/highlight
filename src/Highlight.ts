@@ -11,6 +11,7 @@ function clientUserFilter(member: GuildMember | User) {
 }
 
 const runningUnderPm2 = Reflect.has(process.env, 'PM2_HOME');
+const enableHmr = false;
 
 const client = new HighlightClient({
 	presence: {
@@ -83,7 +84,7 @@ const client = new HighlightClient({
 	},
 	// Reloads pieces when their compiled output changes, so `pnpm dev` picks up edits without a restart
 	hmr: {
-		enabled: !runningUnderPm2,
+		enabled: !runningUnderPm2 && enableHmr,
 		awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 },
 	},
 	loadMessageCommandListeners: true,
