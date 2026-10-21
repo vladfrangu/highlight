@@ -415,32 +415,39 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			: UnknownUserTag;
 
 		const summary = [
-			'Your highlight',
-			workerType === WorkerType.Word ? 'word' : 'regular expression',
-			bold(inlineCode(escapeMarkdown(highlightResult.trigger))),
-			'was mentioned by',
-			bold(messageAuthorTag),
-			`in ${messageThatTriggered.channel.toString()}`,
-		].join(' ');
+			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
+			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${inlineCode(
+				escapeMarkdown(highlightResult.trigger),
+			)}`,
+			`- ${bold('Author')}: ${messageAuthorTag}`,
+			`- ${bold('Channel')}: ${messageThatTriggered.channel.toString()}`,
+		];
 
 		const container = createInfoContainer();
 
 		// Step 6.1: The summary gets the author's avatar next to it when the guild allows showing the author
 		if (messageAuthorTag === UnknownUserTag) {
-			container.addTextDisplayComponents(createText(summary));
+			container.addTextDisplayComponents(createText(...summary));
 		} else {
 			container.addSectionComponents(
 				createSection(
 					new ThumbnailBuilder()
 						.setURL(messageThatTriggered.author.displayAvatarURL({ size: 128 }))
 						.setDescription(`${messageAuthorTag}'s avatar`),
-					summary,
+					...summary,
 				),
 			);
 		}
 
 		// Step 6.2. Regardless of the guild style that is set, if the member that got highlighted cannot read the channel history, then they won't get extra context
-		if (messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)) {
+		if (
+			channelHistory.length &&
+			messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)
+		) {
+			container
+				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
+				.addTextDisplayComponents(createText('### 💬 Context'));
+
 			for (const { title, snippet, url } of channelHistory) {
 				container
 					.addSeparatorComponents(createSeparator())
