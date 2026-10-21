@@ -1,8 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
-import { ContainerBuilder, bold, inlineCode, italic, type Message } from 'discord.js';
+import { bold, inlineCode, italic, type Message } from 'discord.js';
 import { resolveCommandMention } from '#utils/commandMentions';
-import { ComponentsV2Flags, createText } from '#utils/components';
+import { ComponentsV2Flags, createColorlessContainer, createText } from '#utils/components';
 
 const phrases = [
 	"It's dangerous to go alone, let me help you...",
@@ -28,7 +28,7 @@ export class MentionPrefixOnly extends Listener<typeof Events.MentionPrefixOnly>
 
 		await message.reply({
 			components: [
-				new ContainerBuilder().addTextDisplayComponents(
+				createColorlessContainer().addTextDisplayComponents(
 					createText(
 						...(randomEntry ? [italic(randomEntry), ''] : []),
 						`If you don't remember what commands I have, run my ${helpMention} slash command!`,

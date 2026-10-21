@@ -20,14 +20,22 @@ export const ComponentsV2Flags = MessageFlags.IsComponentsV2;
 
 export const EphemeralComponentsV2Flags = MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral;
 
-export function createContainer(color: MessageColors, ...text: string[]) {
-	const container = new ContainerBuilder().setAccentColor(color);
+export function createContainer(color: MessageColors | null, ...text: string[]) {
+	const container = new ContainerBuilder();
+
+	if (color !== null) {
+		container.setAccentColor(color);
+	}
 
 	for (const content of text) {
 		container.addTextDisplayComponents(createText(content));
 	}
 
 	return container;
+}
+
+export function createColorlessContainer(...text: string[]) {
+	return createContainer(null, ...text);
 }
 
 export function createInfoContainer(...text: string[]) {

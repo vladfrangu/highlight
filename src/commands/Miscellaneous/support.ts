@@ -3,7 +3,7 @@ import { Command } from '@sapphire/framework';
 import type { ButtonBuilder, Message } from 'discord.js';
 import { ActionRowBuilder, italic } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { EphemeralComponentsV2Flags, createInfoContainer } from '#utils/components';
+import { EphemeralComponentsV2Flags, createColorlessContainer } from '#utils/components';
 import { SupportServerButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
@@ -26,7 +26,7 @@ export class SupportCommand extends Command {
 		messageOrInteraction: Command.ChatInputCommandInteraction | Message,
 		isMessage: boolean,
 	) {
-		const container = createInfoContainer(
+		const container = createColorlessContainer(
 			[
 				italic("It's dangerous to go alone if you are lost..."),
 				"We're here to help you if you need help using Highlight! Just click the button below to join the support server!",
