@@ -3,17 +3,16 @@ import { Listener } from '@sapphire/framework';
 import { Time } from '@sapphire/timestamp';
 import type { DiscordAPIError, Message } from 'discord.js';
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
 	Events,
 	PermissionFlagsBits,
 	RESTJSONErrorCodes,
+	SeparatorSpacingSize,
 	ThumbnailBuilder,
 	TimestampStyles,
 	bold,
 	escapeMarkdown,
-	hyperlink,
 	inlineCode,
 	italic,
 	time,
@@ -36,7 +35,17 @@ import { UnknownUserTag, getUserTag } from '#utils/userTags';
 const HistorySnippetMaxLength = 300;
 const HighlightedContentMaxLength = 1_500;
 
-type HistoryEntry = [title: string, snippet: string];
+interface HistoryEntry {
+	snippet: string;
+	title: string;
+	url: string;
+}
+
+function createJumpButton(url: string, label?: string) {
+	const button = new ButtonBuilder().setEmoji('👀').setStyle(ButtonStyle.Link).setURL(url);
+
+	return label ? button.setLabel(label) : button;
+}
 
 type DBReturn = {
 	adult_channel_highlights: boolean;
@@ -210,29 +219,32 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				? UnknownUserTag
 				: getUserTag(message.author);
 
-		const messageHyperlink = `${italic(`Click ${bold(hyperlink('here', message.url))} to view it.`)}`;
-		let shortSnippet = '';
+		let snippet = '';
 
 		if (message.content.length === 0) {
 			// Order: embeds, attachments, stickers, components, ???
 			if (message.embeds.length) {
-				shortSnippet = `${MessageDescription.Embed}\n${messageHyperlink}`;
+				snippet = MessageDescription.Embed;
 			} else if (message.attachments.size) {
-				shortSnippet = `${MessageDescription.Attachment}\n${messageHyperlink}`;
+				snippet = MessageDescription.Attachment;
 			} else if (message.stickers.size) {
-				shortSnippet = `${MessageDescription.Sticker}\n${messageHyperlink}`;
+				snippet = MessageDescription.Sticker;
 			} else if (message.components.length) {
-				shortSnippet = `${MessageDescription.Component}\n${messageHyperlink}`;
+				snippet = MessageDescription.Component;
 			} else {
-				shortSnippet = `${MessageDescription.Unknown}\n${messageHyperlink}`;
+				snippet = MessageDescription.Unknown;
 			}
 		} else if (message.content.length > HistorySnippetMaxLength) {
-			shortSnippet = `${italic("This message's content was too large.")}\n${messageHyperlink}`;
+			snippet = italic("This message's content was too large.");
 		} else {
-			shortSnippet = message.content;
+			snippet = message.content;
 		}
 
-		return [`${time(message.createdAt, TimestampStyles.ShortDateTime)} ${tag}`, shortSnippet];
+		return {
+			title: `${time(message.createdAt, TimestampStyles.ShortDateTime)} ${tag}`,
+			snippet,
+			url: message.url,
+		};
 	}
 
 	private async fetchAllMembersFromDatabase(guildId: string, channelId: string, members: Set<string>) {
@@ -427,34 +439,23 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			);
 		}
 
-		container.addSeparatorComponents(createSeparator());
-
 		// Step 6.2. Regardless of the guild style that is set, if the member that got highlighted cannot read the channel history, then they won't get extra context
 		if (messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)) {
-			for (const [title, snippet] of channelHistory) {
-				container.addTextDisplayComponents(createText(bold(title), snippet));
+			for (const { title, snippet, url } of channelHistory) {
+				container
+					.addSeparatorComponents(createSeparator())
+					.addSectionComponents(createSection(createJumpButton(url), `-# ${title}`, snippet));
 			}
 		}
 
-		// Step 6.3: Add the highlighted message, followed by the footer and the jump button
+		// Step 6.3: Add the highlighted message, set apart from the history with a larger gap and a jump button
 		container
-			.addTextDisplayComponents(
-				createText(
-					bold(`${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateTime)} ${messageAuthorTag}`),
+			.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
+			.addSectionComponents(
+				createSection(
+					createJumpButton(messageThatTriggered.url, 'Jump to message'),
+					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateTime)} ${messageAuthorTag}`,
 					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
-				),
-			)
-			.addSeparatorComponents(createSeparator())
-			.addTextDisplayComponents(
-				createText(`-# Highlighted ${time(messageThatTriggered.createdAt, TimestampStyles.RelativeTime)}`),
-			)
-			.addActionRowComponents(
-				new ActionRowBuilder<ButtonBuilder>().setComponents(
-					new ButtonBuilder()
-						.setEmoji('👀')
-						.setLabel('Jump to message')
-						.setStyle(ButtonStyle.Link)
-						.setURL(messageThatTriggered.url),
 				),
 			);
 
