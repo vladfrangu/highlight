@@ -10,6 +10,8 @@ function clientUserFilter(member: GuildMember | User) {
 	return member.id !== member.client.user!.id;
 }
 
+const runningUnderPm2 = Reflect.has(process.env, 'PM2_HOME');
+
 const client = new HighlightClient({
 	presence: {
 		activities: [
@@ -77,7 +79,12 @@ const client = new HighlightClient({
 	caseInsensitiveCommands: true,
 	logger: {
 		depth: 2,
-		level: Reflect.has(process.env, 'PM2_HOME') ? LogLevel.Info : LogLevel.Debug,
+		level: runningUnderPm2 ? LogLevel.Info : LogLevel.Debug,
+	},
+	// Reloads pieces when their compiled output changes, so `pnpm dev` picks up edits without a restart
+	hmr: {
+		enabled: !runningUnderPm2,
+		awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 },
 	},
 	loadMessageCommandListeners: true,
 	loadDefaultErrorListeners: false,

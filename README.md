@@ -29,3 +29,11 @@ pnpm generate
 pnpm build
 node .
 ```
+
+## Development
+
+```bash
+pnpm dev
+```
+
+This builds once, then keeps `tsc` watching alongside the bot. Commands, listeners, preconditions and interaction handlers are reloaded in place when their compiled file changes, and reloaded commands are re-registered with Discord. Changes under `src/lib` are not hot reloaded; restart the bot for those.
