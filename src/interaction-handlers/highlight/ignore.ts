@@ -106,7 +106,7 @@ export class HighlightIgnoreHandler extends InteractionHandler {
 			components: [
 				createSuccessContainer(
 					alreadyIgnored ? `✅ Already ignored! ${confirmation}` : `✅ Done! ${confirmation}`,
-					`-# Changed your mind? Run ${resolveCommandMention(undoCommand, guildId)} in that server to undo this.`,
+					`-# Changed your mind? Run ${resolveCommandMention(undoCommand, guildId, 'remove')} in that server to undo this.`,
 				),
 			],
 			flags: EphemeralComponentsV2Flags,
