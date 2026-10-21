@@ -2,7 +2,7 @@ import { none, some } from '@sapphire/framework';
 import { createCustomIdFactory } from '#utils/customIds';
 
 export const GloballyIgnoredUsersClearIdFactory = createCustomIdFactory({
-	prefix: 'globally_ignored_users.clear:',
+	prefix: 'giu.clear:',
 	decoder(id) {
 		const split = id.split(':');
 

@@ -15,7 +15,7 @@ export interface HighlightIgnoreCustomIdData {
 }
 
 export const HighlightIgnoreIdFactory = createCustomIdFactory<HighlightIgnoreCustomIdData>({
-	prefix: 'highlight.ignore:',
+	prefix: 'h.i:',
 	decoder(id) {
 		const split = id.split(':');
 
