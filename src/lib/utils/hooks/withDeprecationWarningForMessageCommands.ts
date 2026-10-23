@@ -7,8 +7,6 @@ import {
 	MessageFlagsBitField,
 	SectionBuilder,
 	bold,
-	hyperlink,
-	inlineCode,
 	type InteractionReplyOptions,
 	type MessageCreateOptions,
 	type MessageFlagsResolvable,
@@ -25,17 +23,8 @@ export function createDeprecationNotice(
 ) {
 	return createText(
 		'# -# Did you know?',
-		`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-		`-# You should use the ${resolveCommandMention(commandName, guildId)} slash command instead!`,
-		...(reauthorizeUrl
-			? [
-					`-# If you don't see the slash commands popping up when you type ${bold(
-						inlineCode(`/${commandName}`),
-					)}, click the ${bold('Re-authorize')} button (or click ${bold(
-						hyperlink('here', reauthorizeUrl),
-					)}) and try again!`,
-				]
-			: []),
+		`-# Message commands are ${bold('deprecated')}. Use ${resolveCommandMention(commandName, guildId)} instead.`,
+		...(reauthorizeUrl ? [`-# Slash commands not showing up? ${bold('Re-authorize')} me and try again.`] : []),
 	);
 }
 

@@ -10,7 +10,6 @@ import {
 	PermissionsBitField,
 	bold,
 	chatInputApplicationCommandMention,
-	hyperlink,
 	inlineCode,
 } from 'discord.js';
 import type { Client, InteractionReplyOptions, MessageCreateOptions } from 'discord.js';
@@ -100,13 +99,10 @@ const authButton = new ButtonBuilder()
 
 const noticeLines = [
 	'# -# Did you know?',
-	`-# Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-	`-# You should use the ${chatInputApplicationCommandMention('test', '100')} slash command instead!`,
+	`-# Message commands are ${bold('deprecated')}. Use ${chatInputApplicationCommandMention('test', '100')} instead.`,
 ];
 
-const reauthorizeLine = `-# If you don't see the slash commands popping up when you type ${bold(
-	inlineCode(`/test`),
-)}, click the ${bold('Re-authorize')} button (or click ${bold(hyperlink('here', invite))}) and try again!`;
+const reauthorizeLine = `-# Slash commands not showing up? ${bold('Re-authorize')} me and try again.`;
 
 describe('message command deprecation hooks', () => {
 	describe('createDeprecationNotice', () => {
