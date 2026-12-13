@@ -22,5 +22,6 @@
 		"source.fixAll": "explicit"
 	},
 	"editor.trimAutoWhitespace": false,
-	"testing.automaticallyOpenPeekView": "never"
+	"testing.automaticallyOpenPeekView": "never",
+	"js/ts.tsdk.path": "node_modules/typescript"
 }
