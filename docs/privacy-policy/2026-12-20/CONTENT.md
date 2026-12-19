@@ -7,7 +7,7 @@ This policy covers only the public instance identified by the application ID abo
 ## In short
 
 - Highlight reads messages in servers it is in, including yours if you never used it, compares them in memory against the words and patterns people set, and discards them. We do not keep message text on our systems.
-- When a message matches, the highlighted person gets a direct message with a link and, depending on the server's settings and their own, the matching message, its author's name and some earlier messages. That copy stays in their Discord direct messages.
+- When a message matches, the highlighted person gets a direct message with a link and, depending on the server's settings and their own, the matching message, its author's name and some earlier messages. That copy stays in their Discord direct messages; we do not track or recall it.
 - We store your settings and patterns, keyed by your Discord user ID, until you remove them or they expire as described in section 7.
 - We do not sell data, show ads, build profiles or share data with anyone except Discord, which delivers the service, and our hosting provider, which stores it in the European Union.
 - Anyone can opt out, whether or not they use Highlight. You can also delete your patterns and request a copy or deletion of everything we hold.
@@ -88,7 +88,7 @@ Server administrators choose the style for their server. Earlier messages are on
 
 Who receives a notification: only a member of the same server who set the matching pattern and who, at the moment of sending, can view the channel the message was posted in. For a private thread they must also be able to read that thread. Earlier messages are only included if they can read the channel's message history. Notifications are not sent to anyone else, and the message's author is not told who was notified.
 
-The copy in a notification is held by Discord in the recipient's direct messages, not by us. We do not track it or update it. It stays there if the original message is later edited or deleted, or if the recipient later loses access to the channel, until the recipient deletes it.
+The copy in a notification is held by Discord in the recipient's direct messages, not by us. We do not track delivered notifications and do not recall or update them. A copy stays in the recipient's direct messages if the original message is later edited or deleted, or if the recipient later loses access to the channel.
 
 ### Activity timestamps
 
@@ -133,7 +133,7 @@ Discord Inc. delivers the service and is a separate controller for everything th
 | Operational logs                                     | Up to 365 days, or longer only where the law requires it.                                                                                                            |
 | Encrypted database backups                           | 7 days. Data deleted from the database disappears from backups within that time.                                                                                     |
 
-The 14-day delay exists so that removing Highlight by accident, or leaving and rejoining a server, does not erase everyone's patterns. If Highlight is added back, or you return, within that time, nothing is deleted. Highlight notices that you left a server the next time one of your patterns there would have matched.
+The 14-day delay exists so that removing Highlight by accident, or leaving and rejoining a server, does not erase everyone's patterns. If Highlight is added back, or you return, within that time, nothing is deleted. Highlight does not track who is in a server. It notices that you left only the next time one of your patterns there would have matched. If that never happens, your patterns for that server stay until you remove them or request deletion, or until Highlight is removed from the server. We chose this over the alternatives, which are receiving every member's join and leave events or recording everyone's activity, because both mean processing more data about more people.
 
 ### Opting out is not deletion
 
