@@ -5,13 +5,23 @@
 		<a href="https://discord.gg/C6D9bge">
 			<img src="https://discordapp.com/api/guilds/479665229396049920/embed.png" alt="Discord" />
 		</a>
-		<a href="https://www.patreon.com/kingdgrizzle">
-			<img src="https://img.shields.io/badge/donate-patreon-F96854.svg" alt="Patreon" />
+		<a href="https://github.com/sponsors/vladfrangu">
+			<img src="https://img.shields.io/badge/sponsor-github-EA4AAA.svg" alt="GitHub Sponsors" />
 		</a>
 	</p>
 </div>
 
 A simple to use highlight bot made using klasa and discord.js.
+
+## Telling your members
+
+Highlight reads every message posted in a server it is in, including messages from members who never use it, to notify the members who follow a word or pattern. The [Terms of Service](/docs/TERMS_OF_SERVICE.md) require server staff to tell their members. You can paste this into a rules or information channel:
+
+```
+This server uses Highlight. It reads messages posted here so it can DM members who follow a word or phrase when someone says it. A notification can include your message and your name, and goes only to members who can already see the channel. Highlight does not keep message text.
+To stop your messages from being read or included, run /highlight opt-out. You can also email highlight-gdpr@vladfrangu.dev with your user ID.
+Privacy Policy: https://github.com/vladfrangu/highlight/blob/main/docs/PRIVACY_POLICY.md
+```
 
 ## Installation
 

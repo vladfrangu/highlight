@@ -44,6 +44,19 @@ jobs:
       - name: Run oxlint & oxfmt
         run: pnpm lint
 
+  Docs:
+    name: Legal documents
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v7
+      - name: Use Node.js v24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check published copies match their latest dated version
+        run: node scripts/docs-publish.ts --all --check
+
   UnitTests:
     name: Unit tests
     runs-on: ubuntu-latest

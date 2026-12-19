@@ -613,7 +613,11 @@ export class ServerBlockCommand extends Subcommand {
 					},
 				}),
 			);
+
+			return;
 		}
+
+		1;
 	}
 
 	private resolveChatInputCommandArgs(interaction: Subcommand.ChatInputCommandInteraction<'cached'>) {
