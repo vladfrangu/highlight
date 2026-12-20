@@ -35,7 +35,7 @@ jobs:
       - name: Use Node.js v24
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -55,7 +55,7 @@ jobs:
       - name: Use Node.js v24
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Check published copies match their latest dated version
         run: node scripts/docs-publish.ts --all --check
 
@@ -72,7 +72,7 @@ jobs:
       - name: Use Node.js v24
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -94,7 +94,7 @@ jobs:
       - name: Use Node.js v24
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
