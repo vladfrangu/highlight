@@ -1,10 +1,10 @@
 /* eslint-disable import/first */
 
 // #region Env Setup
-import { rootDir } from '#utils/misc';
-import { setup, type ArrayString, type NumberString } from '@skyra/env-utilities';
+import { loadEnv } from '@highlight/common/env';
+import type { ArrayString, NumberString } from '@skyra/env-utilities';
 
-setup({ path: new URL('.env', rootDir) });
+loadEnv();
 
 declare module '@skyra/env-utilities' {
 	interface Env {
@@ -52,21 +52,13 @@ declare module '@sapphire/pieces' {
 // #endregion
 
 // #region Prisma
-import process from 'node:process';
+import { createPrismaClient } from '@highlight/database';
 import { SqlHighlighter } from '@mikro-orm/sql-highlighter';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '#generated/prisma/client';
+import type { PrismaClient } from '#generated/prisma/client';
 
 const highlighter = new SqlHighlighter();
 
-const prisma = new PrismaClient({
-	adapter: new PrismaPg({ connectionString: process.env.POSTGRES_URL }),
-	errorFormat: 'pretty',
-	log: [
-		{ emit: 'stdout', level: 'warn' },
-		{ emit: 'stdout', level: 'error' },
-	],
-}).$extends({
+const prisma = createPrismaClient().$extends({
 	name: 'performance_tracking',
 	query: {
 		async $allOperations({ args, operation, query, model }) {

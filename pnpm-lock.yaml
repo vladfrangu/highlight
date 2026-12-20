@@ -184,19 +184,61 @@ settings:
 importers:
 
   .:
+    devDependencies:
+      '@sapphire/ts-config':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(vitest@5.1.2)
+      concurrently:
+        specifier: ^10.0.6
+        version: 10.1.0
+      eslint:
+        specifier: ^10.17.0
+        version: 10.17.0(jiti@2.7.0)(supports-color@9.4.0)
+      eslint-config-neon:
+        specifier: 0.5.4
+        version: 0.5.4(@typescript-eslint/types@8.71.0)(@typescript-eslint/utils@8.73.0(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(rxjs@7.8.2)(supports-color@9.4.0)(svelte@3.59.2)(typescript@7.1.2)
+      eslint-plugin-perfectionist:
+        specifier: ^5.12.1
+        version: 5.14.0(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@7.1.2)
+      oxfmt:
+        specifier: 0.83.0
+        version: 0.83.0(svelte@3.59.2)
+      oxlint:
+        specifier: 1.98.0
+        version: 1.98.0(oxlint-tsgolint@7.1.2000)
+      oxlint-tsgolint:
+        specifier: 7.1.2000
+        version: 7.1.2000
+      rimraf:
+        specifier: ^6.1.5
+        version: 6.1.5
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.3.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
+
+  apps/bot:
     dependencies:
       '@discordjs/builders':
         specifier: ^1.14.1
         version: 1.15.0
+      '@highlight/common':
+        specifier: workspace:*
+        version: link:../../packages/common
+      '@highlight/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@mikro-orm/sql-highlighter':
         specifier: ^1.0.1
         version: 1.0.1
-      '@prisma/adapter-pg':
-        specifier: 7.10.1
-        version: 7.10.1
-      '@prisma/client':
-        specifier: 7.10.1
-        version: 7.10.1(prisma@7.10.1(@types/node@24.19.5)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.1.2))(typescript@7.1.2)
       '@sapphire/decorators':
         specifier: ^7.0.0
         version: 7.0.0(@sapphire/framework@6.0.0(discord.js@14.28.1))(discord.js@14.28.1)(lodash@4.18.1)
@@ -261,48 +303,31 @@ importers:
       '@sapphire/plugin-hmr':
         specifier: ^3.0.2
         version: 3.0.2
-      '@sapphire/ts-config':
-        specifier: ^6.0.0
-        version: 6.0.0
-      '@types/node':
-        specifier: ^24.19.5
-        version: 24.19.5
-      '@vitest/coverage-v8':
-        specifier: ^5.1.2
-        version: 5.1.2(vitest@5.1.2)
-      concurrently:
-        specifier: ^10.0.6
-        version: 10.1.0
-      eslint:
-        specifier: ^10.17.0
-        version: 10.17.0(jiti@2.7.0)(supports-color@9.4.0)
-      eslint-config-neon:
-        specifier: 0.5.4
-        version: 0.5.4(@typescript-eslint/types@8.71.0)(@typescript-eslint/utils@8.73.0(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@7.1.2))(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(rxjs@7.8.2)(supports-color@9.4.0)(svelte@3.59.2)(typescript@7.1.2)
-      eslint-plugin-perfectionist:
-        specifier: ^5.12.1
-        version: 5.14.0(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@7.1.2)
-      oxfmt:
-        specifier: 0.83.0
-        version: 0.83.0(svelte@3.59.2)
-      oxlint:
-        specifier: 1.98.0
-        version: 1.98.0(oxlint-tsgolint@7.1.2000)
-      oxlint-tsgolint:
-        specifier: 7.1.2000
-        version: 7.1.2000
+
+  packages/common:
+    dependencies:
+      '@skyra/env-utilities':
+        specifier: ^2.0.1
+        version: 2.0.1
+      discord.js:
+        specifier: ^14.27.0
+        version: 14.28.1
+
+  packages/database:
+    dependencies:
+      '@prisma/adapter-pg':
+        specifier: 7.10.1
+        version: 7.10.1
+      '@prisma/client':
+        specifier: 7.10.1
+        version: 7.10.1(prisma@7.10.1(@types/node@24.19.5)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.1.2))(typescript@7.1.2)
+      '@skyra/env-utilities':
+        specifier: ^2.0.1
+        version: 2.0.1
+    devDependencies:
       prisma:
         specifier: 7.10.1
         version: 7.10.1(@types/node@24.19.5)(@types/react@19.3.0)(magicast@0.5.5)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.1.2)
-      rimraf:
-        specifier: ^6.1.5
-        version: 6.1.5
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.3.2(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1))
 
 packages:
 

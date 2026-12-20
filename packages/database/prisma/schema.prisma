@@ -1,6 +1,6 @@
 generator client {
   provider        = "prisma-client"
-  output          = "../src/lib/generated/prisma"
+  output          = "../src/generated/prisma"
   previewFeatures = ["typedSql"]
 }
 
@@ -58,7 +58,7 @@ model GlobalIgnoredUser {
 
 model Guild {
   guildId                       String                  @id @map("guild_id") @db.Text
-  /// Keep default in sync with src/listeners/highlightRelated/parseMessage.ts
+  /// Keep default in sync with apps/bot/src/listeners/highlightRelated/parseMessage.ts
   notificationStyle             GuildNotificationStyle  @default(WithContextAndAuthor) @map("notification_style")
   // Make this customizable per server, incentivize paid for more than 3
   channelWithBotParsingsAllowed Int                     @default(3) @map("channel_with_bot_parsings_allowed")

@@ -1,10 +1,14 @@
-import { resolve } from 'node:path';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
+import { workspaceAliases } from '../../vitest.shared.ts';
+
+const resolve = (path: string) => join(import.meta.dirname, path);
 
 export default defineConfig({
 	resolve: {
 		alias: [
-			{ find: '#generated', replacement: resolve('src/lib/generated') },
+			...workspaceAliases,
+			{ find: '#generated', replacement: resolve('../../packages/database/src/generated') },
 			{ find: '#internals', replacement: resolve('src/lib/internals') },
 			{ find: '#hooks', replacement: resolve('src/lib/utils/hooks') },
 			{ find: '#customIds', replacement: resolve('src/lib/structures/customIds') },
@@ -17,11 +21,7 @@ export default defineConfig({
 		],
 	},
 	test: {
+		name: 'bot',
 		globals: true,
-		coverage: {
-			provider: 'v8',
-			include: ['src/lib/**/*'],
-			exclude: ['src/lib/generated/**'],
-		},
 	},
 });

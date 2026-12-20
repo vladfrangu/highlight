@@ -1,0 +1,39 @@
+{
+	"name": "@highlight/database",
+	"version": "3.0.0",
+	"description": "Prisma schema, migrations and generated client shared by the Highlight apps",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./client": {
+			"types": "./dist/generated/prisma/client.d.ts",
+			"default": "./dist/generated/prisma/client.js"
+		},
+		"./sql": {
+			"types": "./dist/generated/prisma/sql.d.ts",
+			"default": "./dist/generated/prisma/sql.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc",
+		"clean": "rimraf dist",
+		"generate": "prisma generate --sql",
+		"migrate:deploy": "prisma migrate deploy",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@prisma/adapter-pg": "7.10.1",
+		"@prisma/client": "7.10.1",
+		"@skyra/env-utilities": "^2.0.1"
+	},
+	"devDependencies": {
+		"prisma": "7.10.1"
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	}
+}

@@ -1,6 +1,7 @@
 /* eslint-disable n/callback-return,promise/prefer-await-to-callbacks */
 
 import { randomUUID } from 'node:crypto';
+import { useErrorWebhook } from '@highlight/common/useErrorWebhook';
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener, UserError, container } from '@sapphire/framework';
 import type {
@@ -26,7 +27,6 @@ import {
 	type InteractionReplyOptions,
 	type MessageCreateOptions,
 } from 'discord.js';
-import { useErrorWebhook } from '#hooks/useErrorWebhook';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
 import {
 	ComponentsV2Flags,

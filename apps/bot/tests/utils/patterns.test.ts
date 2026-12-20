@@ -113,7 +113,7 @@ describe('legal document links', () => {
 		const path = url.split('/blob/main/')[1];
 
 		expect(path).toMatch(/^docs\/[A-Z_]+\.md$/);
-		expect(existsSync(new URL(`../../${path}`, import.meta.url))).toBe(true);
+		expect(existsSync(new URL(`../../../../${path}`, import.meta.url))).toBe(true);
 	});
 });
 

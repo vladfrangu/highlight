@@ -23,6 +23,15 @@ To stop your messages from being read or included, run /highlight opt-out. You c
 Privacy Policy: https://github.com/vladfrangu/highlight/blob/main/docs/PRIVACY_POLICY.md
 ```
 
+## Layout
+
+This repository is a pnpm workspace:
+
+- `apps/bot`: the Discord bot.
+- `packages/database`: the Prisma schema, migrations and generated client.
+- `packages/common`: environment loading and the error webhook, shared by the apps.
+- `docs/`: the Terms of Service and Privacy Policy.
+
 ## Installation
 
 Clone this repository, make sure you have git installed and run
@@ -31,13 +40,13 @@ Clone this repository, make sure you have git installed and run
 pnpm install
 ```
 
-Copy `.env.example` to `.env` and fill in the values. Generating the Prisma client needs a running database; `docker compose up -d` starts one that matches `.env.example`. Then run:
+Copy `.env.example` to `.env` in the repository root and fill in the values. Generating the Prisma client needs a running database; `docker compose up -d` starts one that matches `.env.example`. Then run:
 
 ```bash
-pnpm prisma migrate deploy
+pnpm migrate:deploy
 pnpm generate
 pnpm build
-node .
+pnpm --filter highlight-bot start
 ```
 
 ## Development
@@ -46,4 +55,6 @@ node .
 pnpm dev
 ```
 
-This builds once, then keeps `tsc` watching alongside the bot. Commands, listeners, preconditions and interaction handlers are reloaded in place when their compiled file changes, and reloaded commands are re-registered with Discord. Changes under `src/lib` are not hot reloaded; restart the bot for those.
+This builds once, then keeps `tsc` watching alongside the bot. Commands, listeners, preconditions and interaction handlers are reloaded in place when their compiled file changes, and reloaded commands are re-registered with Discord. Changes under `apps/bot/src/lib` are not hot reloaded; restart the bot for those. Changes under `packages/` need `pnpm build:packages` and a restart.
+
+`pnpm lint`, `pnpm typecheck` and `pnpm test` run across the whole workspace. Linting and typechecking read the built shared packages, so run `pnpm build:packages` first on a fresh checkout.

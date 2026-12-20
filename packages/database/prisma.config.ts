@@ -1,7 +1,7 @@
 import { setup } from '@skyra/env-utilities';
 import { defineConfig, env } from 'prisma/config';
 
-setup({ path: new URL('.env', import.meta.url) });
+setup({ path: new URL('../../.env', import.meta.url) });
 
 export default defineConfig({
 	schema: 'prisma/schema.prisma',
