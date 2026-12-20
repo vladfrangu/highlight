@@ -52,7 +52,7 @@
 		"@skyra/jaro-winkler": "^1.1.1",
 		"colorette": "^2.0.20",
 		"confusables": "^1.1.1",
-		"discord-api-types": "^0.38.56",
+		"discord-api-types": "^0.38.64",
 		"discord.js": "^14.27.0",
 		"lru-cache": "^11.6.3",
 		"re2": "^1.27.0",
