@@ -1,0 +1,27 @@
+{
+	"name": "@highlight/common",
+	"version": "3.0.0",
+	"description": "Environment, logging and error reporting shared by the Highlight apps",
+	"private": true,
+	"type": "module",
+	"exports": {
+		"./*": {
+			"types": "./dist/*.d.ts",
+			"default": "./dist/*.js"
+		}
+	},
+	"scripts": {
+		"build": "tsc",
+		"clean": "rimraf dist",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@sapphire/framework": "^6.0.0",
+		"@sapphire/plugin-logger": "^4.1.0",
+		"@skyra/env-utilities": "^2.0.1",
+		"discord.js": "^14.27.0"
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	}
+}

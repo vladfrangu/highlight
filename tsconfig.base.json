@@ -1,0 +1,19 @@
+{
+	"extends": [
+		"@sapphire/ts-config",
+		"@sapphire/ts-config/extra-strict",
+		"@sapphire/ts-config/decorators",
+		"@sapphire/ts-config/verbatim"
+	],
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"removeComments": true,
+		"declaration": false,
+		"declarationMap": false,
+		"types": ["node"],
+		// TODO: remove once 5.5.2 stabilizes or something
+		"skipLibCheck": true
+	}
+}

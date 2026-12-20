@@ -1,0 +1,63 @@
+{
+	"name": "highlight-bot",
+	"version": "3.0.0",
+	"description": "An utility bot written in Sapphire to get highlighted when a word, or regular expression is said",
+	"private": true,
+	"main": "dist/Highlight.js",
+	"type": "module",
+	"imports": {
+		"#generated/prisma/*": "@highlight/database/*",
+		"#internals/*": "./dist/lib/internals/*.js",
+		"#hooks/*": "./dist/lib/utils/hooks/*.js",
+		"#setup": "./dist/lib/setup.js",
+		"#customIds/*": "./dist/lib/structures/customIds/*.js",
+		"#structures/*": "./dist/lib/structures/*.js",
+		"#types/*": "./dist/lib/types/*.js",
+		"#utils/*": "./dist/lib/utils/*.js",
+		"#workers/*": "./dist/lib/workers/*.js"
+	},
+	"scripts": {
+		"build": "tsc",
+		"clean": "rimraf dist",
+		"dev": "pnpm run build && concurrently -k -n tsc,bot -c cyan,magenta \"tsc -w --preserveWatchOutput\" \"node .\"",
+		"start": "node .",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tests",
+		"watch": "tsc -w"
+	},
+	"dependencies": {
+		"@discordjs/builders": "^1.14.1",
+		"@highlight/common": "workspace:*",
+		"@highlight/database": "workspace:*",
+		"@mikro-orm/sql-highlighter": "^1.0.1",
+		"@sapphire/decorators": "^7.0.0",
+		"@sapphire/discord-utilities": "^5.0.0",
+		"@sapphire/discord.js-utilities": "^8.0.0",
+		"@sapphire/framework": "^6.0.0",
+		"@sapphire/pieces": "^5.0.2",
+		"@sapphire/plugin-logger": "^4.1.0",
+		"@sapphire/plugin-subcommands": "^7.0.1",
+		"@sapphire/stopwatch": "^2.0.0",
+		"@sapphire/time-utilities": "^2.0.0",
+		"@sapphire/timestamp": "^2.0.0",
+		"@sapphire/utilities": "^4.0.0",
+		"@skyra/env-utilities": "^2.0.1",
+		"@skyra/jaro-winkler": "^1.1.1",
+		"colorette": "^2.0.20",
+		"confusables": "^1.1.1",
+		"discord-api-types": "^0.38.64",
+		"discord.js": "^14.27.0",
+		"lru-cache": "^11.6.3",
+		"re2": "^1.27.0",
+		"tslib": "^2.8.1"
+	},
+	"devDependencies": {
+		"@sapphire/plugin-hmr": "^3.0.2"
+	},
+	"author": {
+		"name": "Vlad Frangu",
+		"email": "me@vladfrangu.dev"
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	}
+}

@@ -45,7 +45,7 @@ export default defineConfig({
 		prettier,
 		withoutDroppedJsPlugins(prettierJsPlugins),
 	],
-	ignorePatterns: ['dist/**', 'coverage/**', 'src/lib/generated/**'],
+	ignorePatterns: ['**/dist/**', 'coverage/**', 'packages/database/src/generated/**'],
 	options: { typeAware: true, reportUnusedDisableDirectives: 'warn' },
 	jsPlugins: ['eslint-plugin-perfectionist'],
 	rules: {

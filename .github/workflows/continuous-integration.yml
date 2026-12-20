@@ -40,7 +40,9 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate Prisma Client
-        run: pnpm exec prisma migrate deploy && pnpm generate
+        run: pnpm migrate:deploy && pnpm generate
+      - name: Build shared packages
+        run: pnpm build:packages
       - name: Run oxlint & oxfmt
         run: pnpm lint
 
@@ -75,7 +77,7 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate Prisma Client
-        run: pnpm exec prisma migrate deploy && pnpm generate
+        run: pnpm migrate:deploy && pnpm generate
       - name: Run unit tests
         run: pnpm test
 
@@ -97,6 +99,8 @@ jobs:
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
       - name: Generate Prisma Client
-        run: pnpm exec prisma migrate deploy && pnpm generate
+        run: pnpm migrate:deploy && pnpm generate
       - name: Build Code
         run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
