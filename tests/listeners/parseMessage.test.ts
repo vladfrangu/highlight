@@ -1,6 +1,7 @@
 import { container } from '@sapphire/framework';
-import { Collection, RESTJSONErrorCodes } from 'discord.js';
+import { ChannelType, Collection, RESTJSONErrorCodes } from 'discord.js';
 import { GuildNotificationStyle } from '#generated/prisma/client';
+import { createFakeThread } from '#test/threads';
 import { WorkerType } from '#types/WorkerTypes';
 import { HighlightParser } from '../../src/listeners/highlightRelated/parseMessage.js';
 
@@ -47,7 +48,10 @@ function createHistoryMessage(id: string, authorId: string) {
 	};
 }
 
-function createMessage(authorId: string, { history = [], send = vi.fn() }: { history?: any[]; send?: any } = {}) {
+function createMessage(
+	authorId: string,
+	{ history = [], send = vi.fn(), channel }: { channel?: any; history?: any[]; send?: any } = {},
+) {
 	const permissions = { has: () => true };
 
 	return {
@@ -69,7 +73,7 @@ function createMessage(authorId: string, { history = [], send = vi.fn() }: { his
 				fetch: async () => ({ id: memberId, send }),
 			},
 		},
-		channel: {
+		channel: channel ?? {
 			nsfw: false,
 			isTextBased: () => true,
 			isThread: () => false,
@@ -102,6 +106,21 @@ async function failToSend(error: unknown) {
 		new Map(),
 		WorkerType.Word,
 	);
+}
+
+async function highlightIn(thread: ReturnType<typeof createFakeThread>, notificationStyle: GuildNotificationStyle) {
+	const send = vi.fn();
+
+	await listener.handleHighlight(
+		createMessage('20', { send, channel: thread }),
+		{ notificationStyle },
+		[],
+		{ memberId, trigger, parsedContent: `someone said ${trigger}` },
+		new Map(),
+		WorkerType.Word,
+	);
+
+	return send;
 }
 
 function expectNoTrigger(call: unknown[]) {
@@ -219,5 +238,41 @@ describe('failed direct message logs', () => {
 		expect(logger.warn).not.toHaveBeenCalled();
 		expectNoTrigger(logger.error.mock.calls[0]);
 		expect(logger.error.mock.calls[0][2]).toBe(error);
+	});
+});
+
+describe('private thread notifications', () => {
+	describe.each(Object.values(GuildNotificationStyle))('with style %s', (style) => {
+		it('should notify a thread member', async () => {
+			const send = await highlightIn(createFakeThread({ memberIds: [memberId] }), style);
+
+			expect(send).toHaveBeenCalledTimes(1);
+		});
+
+		it('should notify a non-member with Manage Threads', async () => {
+			const send = await highlightIn(createFakeThread({ managerIds: [memberId] }), style);
+
+			expect(send).toHaveBeenCalledTimes(1);
+		});
+
+		it('should not notify a non-member', async () => {
+			const send = await highlightIn(createFakeThread(), style);
+
+			expect(send).not.toHaveBeenCalled();
+		});
+
+		it('should not notify a member who was removed but is still cached', async () => {
+			const send = await highlightIn(createFakeThread({ cachedMemberIds: [memberId] }), style);
+
+			expect(send).not.toHaveBeenCalled();
+		});
+	});
+
+	it('should keep notifying in public threads without a member lookup', async () => {
+		const thread = createFakeThread({ type: ChannelType.PublicThread });
+		const send = await highlightIn(thread, GuildNotificationStyle.WithContextAndAuthor);
+
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(thread.members.fetch).not.toHaveBeenCalled();
 	});
 });
