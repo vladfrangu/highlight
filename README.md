@@ -28,8 +28,9 @@ Privacy Policy: https://github.com/vladfrangu/highlight/blob/main/docs/PRIVACY_P
 This repository is a pnpm workspace:
 
 - `apps/bot`: the Discord bot.
+- `apps/maintenance`: scheduled database cleanup, run as its own process. It only talks to the database.
 - `packages/database`: the Prisma schema, migrations and generated client.
-- `packages/common`: environment loading and the error webhook, shared by the apps.
+- `packages/common`: environment loading, logger setup and the error webhook, shared by the apps.
 - `docs/`: the Terms of Service and Privacy Policy.
 
 ## Installation
@@ -57,4 +58,4 @@ pnpm dev
 
 This builds once, then keeps `tsc` watching alongside the bot. Commands, listeners, preconditions and interaction handlers are reloaded in place when their compiled file changes, and reloaded commands are re-registered with Discord. Changes under `apps/bot/src/lib` are not hot reloaded; restart the bot for those. Changes under `packages/` need `pnpm build:packages` and a restart.
 
-`pnpm lint`, `pnpm typecheck` and `pnpm test` run across the whole workspace. Linting and typechecking read the built shared packages, so run `pnpm build:packages` first on a fresh checkout.
+`pnpm lint`, `pnpm typecheck` and `pnpm test` run across the whole workspace. The maintenance tests need the database from `docker compose up -d`; they create and drop their own `highlight_maintenance_test` database, so they never touch your data. Linting and typechecking read the built shared packages, so run `pnpm build:packages` first on a fresh checkout.

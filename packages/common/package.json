@@ -16,6 +16,8 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
+		"@sapphire/framework": "^6.0.0",
+		"@sapphire/plugin-logger": "^4.1.0",
 		"@skyra/env-utilities": "^2.0.1",
 		"discord.js": "^14.27.0"
 	},
