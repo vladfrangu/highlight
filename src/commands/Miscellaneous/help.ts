@@ -9,7 +9,7 @@ import { Collection, bold, inlineCode, italic, quote } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
 import { resolveCommandMention } from '#utils/commandMentions';
 import {
-	EphemeralComponentsV2Flags,
+	resolveReplyFlags,
 	createErrorContainer,
 	createHeading,
 	createSeparator,
@@ -241,7 +241,7 @@ export class HelpCommand extends Command {
 								)} to see all available commands!`,
 							),
 						],
-						flags: EphemeralComponentsV2Flags,
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -267,7 +267,7 @@ export class HelpCommand extends Command {
 							`Maybe one of these match your search: ${list}`,
 						),
 					],
-					flags: EphemeralComponentsV2Flags,
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);
@@ -350,7 +350,7 @@ export class HelpCommand extends Command {
 					receivedFromMessage: isMessage,
 					options: {
 						components: [createErrorContainer(randomMessage)],
-						flags: EphemeralComponentsV2Flags,
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -413,7 +413,7 @@ export class HelpCommand extends Command {
 				receivedFromMessage: isMessage,
 				options: {
 					components: [container],
-					flags: EphemeralComponentsV2Flags,
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);
@@ -467,6 +467,17 @@ export class HelpCommand extends Command {
 				);
 		}
 
+		container
+			.addSeparatorComponents(createSeparator())
+			.addTextDisplayComponents(
+				createText(
+					`-# The Terms of Service and the Privacy Policy are linked in ${resolveCommandMention(
+						'support',
+						messageOrInteraction.guildId,
+					)} and ${resolveCommandMention('highlight', messageOrInteraction.guildId, 'info')}.`,
+				),
+			);
+
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
 				commandName: this.name,
@@ -474,7 +485,7 @@ export class HelpCommand extends Command {
 				receivedFromMessage: isMessage,
 				options: {
 					components: [container],
-					flags: EphemeralComponentsV2Flags,
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);

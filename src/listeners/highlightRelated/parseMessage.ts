@@ -13,8 +13,6 @@ import {
 	ThumbnailBuilder,
 	TimestampStyles,
 	bold,
-	escapeMarkdown,
-	inlineCode,
 	italic,
 	time,
 } from 'discord.js';
@@ -25,6 +23,7 @@ import { WorkerType, type ParsedHighlightData } from '#types/WorkerTypes';
 import {
 	ComponentsV2Flags,
 	createInfoContainer,
+	createInlineCode,
 	createSection,
 	createSeparator,
 	createText,
@@ -243,7 +242,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 		}
 
 		return {
-			title: `${time(message.createdAt, TimestampStyles.ShortDateTime)} ${tag}`,
+			title: `${time(message.createdAt, TimestampStyles.LongDateShortTime)} ${tag}`,
 			snippet,
 			url: message.url,
 		};
@@ -418,8 +417,8 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 
 		const summary = [
 			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
-			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${inlineCode(
-				escapeMarkdown(highlightResult.trigger),
+			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${createInlineCode(
+				truncate(highlightResult.trigger, 500),
 			)}`,
 			`- ${bold('Author')}: ${messageAuthorTag}`,
 			`- ${bold('Channel')}: ${messageThatTriggered.channel.toString()}`,
@@ -463,7 +462,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			.addSectionComponents(
 				createSection(
 					createJumpButton(messageThatTriggered.url, 'Jump to message'),
-					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateTime)} ${messageAuthorTag}`,
+					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.LongDateShortTime)} ${messageAuthorTag}`,
 					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
 				),
 			);

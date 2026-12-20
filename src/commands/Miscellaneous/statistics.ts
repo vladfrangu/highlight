@@ -14,7 +14,7 @@ import {
 import ts from 'typescript';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
 import {
-	EphemeralComponentsV2Flags,
+	resolveReplyFlags,
 	createInfoContainer,
 	createSeparator,
 	createSubheading,
@@ -96,7 +96,7 @@ export class StatisticsCommand extends Command {
 				commandName: this.name,
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
-				options: { components: [container], flags: EphemeralComponentsV2Flags },
+				options: { components: [container], flags: resolveReplyFlags(messageOrInteraction) },
 			}),
 		);
 	}

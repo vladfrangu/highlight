@@ -10,7 +10,7 @@ export class ChannelDelete extends Listener<typeof Events.ChannelDelete> {
 		}
 
 		// Delete any possible channel with bot parsing for this channel
-		await this.container.prisma.channelWithBotParsing.delete({ where: { channelId: channel.id } });
+		await this.container.prisma.channelWithBotParsing.deleteMany({ where: { channelId: channel.id } });
 	}
 }
 
@@ -18,6 +18,6 @@ export class ChannelDelete extends Listener<typeof Events.ChannelDelete> {
 export class ThreadDelete extends Listener<typeof Events.ThreadDelete> {
 	public async run(thread: AnyThreadChannel) {
 		// Delete any possible channel with bot parsing for this thread
-		await this.container.prisma.channelWithBotParsing.delete({ where: { channelId: thread.id } });
+		await this.container.prisma.channelWithBotParsing.deleteMany({ where: { channelId: thread.id } });
 	}
 }

@@ -1,6 +1,7 @@
 import { Precondition } from '@sapphire/framework';
-import { PermissionFlagsBits, bold, type CommandInteraction, type Message, type PermissionsBitField } from 'discord.js';
+import { bold, type CommandInteraction, type Message, type PermissionsBitField } from 'discord.js';
 import { orList } from '#utils/misc';
+import { GuildStaffPermissions } from '#utils/notificationStyles';
 
 export class GuildStaff extends Precondition {
 	public override async chatInputRun(interaction: CommandInteraction) {
@@ -24,24 +25,12 @@ export class GuildStaff extends Precondition {
 	}
 
 	private async _sharedRun(permissions: PermissionsBitField) {
-		if (
-			permissions.any(
-				[
-					// Can manage the entire guild
-					PermissionFlagsBits.ManageGuild,
-					// Can manage roles
-					PermissionFlagsBits.ManageRoles,
-					// Can moderate members
-					PermissionFlagsBits.ModerateMembers,
-				],
-				true,
-			)
-		) {
+		if (permissions.any(GuildStaffPermissions, true)) {
 			return this.ok();
 		}
 
 		const permissionList = orList.format(
-			['Moderate Members', 'Manage Server', 'Manage Roles'].map((item) => bold(item)),
+			['Moderate Members', 'Manage Server', 'Manage Channels', 'Manage Roles'].map((item) => bold(item)),
 		);
 
 		return this.error({

@@ -3,7 +3,7 @@ import { Command } from '@sapphire/framework';
 import type { Message } from 'discord.js';
 import { hyperlink } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { EphemeralComponentsV2Flags, createInfoContainer, createSection } from '#utils/components';
+import { resolveReplyFlags, createInfoContainer, createSection } from '#utils/components';
 import { InviteButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
@@ -40,7 +40,7 @@ export class InviteCommand extends Command {
 				commandName: this.name,
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
-				options: { components: [container], flags: EphemeralComponentsV2Flags },
+				options: { components: [container], flags: resolveReplyFlags(messageOrInteraction) },
 			}),
 		);
 	}

@@ -2,7 +2,7 @@ import { AllFlowsPrecondition } from '@sapphire/framework';
 import type { ChatInputCommandInteraction, ContextMenuCommandInteraction, Message } from 'discord.js';
 import { User } from 'discord.js';
 
-export class AllowedRole extends AllFlowsPrecondition {
+export class ApplicationOwnerOnly extends AllFlowsPrecondition {
 	public async chatInputRun(interaction: ChatInputCommandInteraction) {
 		return this._sharedRun(interaction.user.id);
 	}

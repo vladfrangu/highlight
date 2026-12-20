@@ -2,7 +2,7 @@ import { setTimeout } from 'node:timers';
 import { Worker } from 'node:worker_threads';
 import { container } from '@sapphire/framework';
 import { remove } from 'confusables';
-import type { Message } from 'discord.js';
+import { bold, escapeMarkdown, type Message } from 'discord.js';
 import {
 	WorkerCommands,
 	WorkerResponseTypes,
@@ -12,6 +12,9 @@ import {
 	type WorkerCommandsUnion,
 	type WorkerResponse,
 } from '#types/WorkerTypes';
+import { resolveCommandMention } from '#utils/commandMentions';
+import { ComponentsV2Flags, NoMentions, createErrorContainer, createHeading } from '#utils/components';
+import { decodePattern, formatPattern } from '#utils/patterns';
 
 const WORKER_PATH = new URL('../workers/Worker.js', import.meta.url);
 
@@ -208,6 +211,36 @@ export class HighlightManager {
 			data: { regularExpressions: newRegularExpressions },
 		});
 
-		// TODO: warn user in DMs
+		await this.warnAboutDeletedRegularExpression(data);
+	}
+
+	/**
+	 * Tells the member that one of their patterns stopped compiling and was removed. Failing to reach them is fine.
+	 */
+	private async warnAboutDeletedRegularExpression(data: DeleteInvalidRegularExpressionResponse['data']) {
+		const guildName = container.client.guilds.cache.get(data.guildId)?.name;
+
+		try {
+			await container.client.users.send(data.memberId, {
+				components: [
+					createErrorContainer(
+						createHeading('One of your highlights was removed'),
+						`The following pattern${
+							guildName ? ` in ${bold(escapeMarkdown(guildName))}` : ''
+						} is no longer valid, so I removed it:`,
+						formatPattern(decodePattern(data.value)),
+						`-# You can add a fixed version with ${resolveCommandMention('regular-expressions', null, 'add')}.`,
+					),
+				],
+				flags: ComponentsV2Flags,
+				allowedMentions: NoMentions,
+			});
+		} catch (error) {
+			container.logger.info('Could not tell member about their deleted regular expression', {
+				guildId: data.guildId,
+				memberId: data.memberId,
+				error,
+			});
+		}
 	}
 }

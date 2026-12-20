@@ -13,7 +13,7 @@ import {
 } from 'discord.js';
 import { HighlightIgnoreCustomIdActions, HighlightIgnoreIdFactory } from '#customIds/highlight-ignore';
 import { resolveCommandMention } from '#utils/commandMentions';
-import { ComponentsV2Flags, EphemeralComponentsV2Flags, createSuccessContainer } from '#utils/components';
+import { ComponentsV2Flags, createSuccessContainer, resolveReplyFlags } from '#utils/components';
 import { getDatabaseMember, getDatabaseUser } from '#utils/db';
 
 @ApplyOptions<InteractionHandler.Options>({
@@ -109,7 +109,7 @@ export class HighlightIgnoreHandler extends InteractionHandler {
 					`-# Changed your mind? Run ${resolveCommandMention(undoCommand, guildId, 'remove')} in that server to undo this.`,
 				),
 			],
-			flags: EphemeralComponentsV2Flags,
+			flags: resolveReplyFlags(interaction),
 			allowedMentions: { parse: [] },
 		});
 	}

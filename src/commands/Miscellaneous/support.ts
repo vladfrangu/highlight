@@ -1,10 +1,15 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import type { Message } from 'discord.js';
-import { italic } from 'discord.js';
+import { type Message, ActionRowBuilder, italic, type ButtonBuilder } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { EphemeralComponentsV2Flags, createColorlessContainer, createSection } from '#utils/components';
-import { SupportServerButton } from '#utils/misc';
+import {
+	resolveReplyFlags,
+	createColorlessContainer,
+	createSection,
+	createSeparator,
+	createText,
+} from '#utils/components';
+import { PrivacyPolicyButton, SupportServerButton, TermsOfServiceButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
 	description: 'Get a link to the support server for this application',
@@ -26,20 +31,26 @@ export class SupportCommand extends Command {
 		messageOrInteraction: Command.ChatInputCommandInteraction | Message,
 		isMessage: boolean,
 	) {
-		const container = createColorlessContainer().addSectionComponents(
-			createSection(
-				SupportServerButton,
-				italic("It's dangerous to go alone if you are lost..."),
-				"We're here to help you if you need help using Highlight! Just click the button to join the support server!",
-			),
-		);
+		const container = createColorlessContainer()
+			.addSectionComponents(
+				createSection(
+					SupportServerButton,
+					italic("It's dangerous to go alone if you are lost..."),
+					"We're here to help you if you need help using Highlight! Just click the button to join the support server!",
+				),
+			)
+			.addSeparatorComponents(createSeparator())
+			.addTextDisplayComponents(createText('-# Looking for the legal documents? Here they are:'))
+			.addActionRowComponents(
+				new ActionRowBuilder<ButtonBuilder>().addComponents(TermsOfServiceButton, PrivacyPolicyButton),
+			);
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
 				commandName: this.name,
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
-				options: { components: [container], flags: EphemeralComponentsV2Flags },
+				options: { components: [container], flags: resolveReplyFlags(messageOrInteraction) },
 			}),
 		);
 	}

@@ -22,6 +22,23 @@ export const SupportServerButton = new ButtonBuilder()
 	.setLabel('Support server')
 	.setEmoji({ name: '🆘' });
 
+export const LegalDocumentUrls = {
+	TermsOfService: 'https://github.com/vladfrangu/highlight/blob/main/docs/TERMS_OF_SERVICE.md',
+	PrivacyPolicy: 'https://github.com/vladfrangu/highlight/blob/main/docs/PRIVACY_POLICY.md',
+} as const;
+
+export const TermsOfServiceButton = new ButtonBuilder()
+	.setStyle(ButtonStyle.Link)
+	.setURL(LegalDocumentUrls.TermsOfService)
+	.setLabel('Terms of Service')
+	.setEmoji({ name: '📜' });
+
+export const PrivacyPolicyButton = new ButtonBuilder()
+	.setStyle(ButtonStyle.Link)
+	.setURL(LegalDocumentUrls.PrivacyPolicy)
+	.setLabel('Privacy Policy')
+	.setEmoji({ name: '🔒' });
+
 export const inviteOptions: InviteGenerationOptions = {
 	scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
 	permissions: new PermissionsBitField([

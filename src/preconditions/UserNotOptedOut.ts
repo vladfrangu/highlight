@@ -1,8 +1,9 @@
 import { AllFlowsPrecondition } from '@sapphire/framework';
 import type { ChatInputCommandInteraction, ContextMenuCommandInteraction, Message } from 'discord.js';
 import { TimestampStyles, time } from 'discord.js';
+import { resolveCommandMention } from '#utils/commandMentions';
 
-export class AllowedRole extends AllFlowsPrecondition {
+export class UserNotOptedOut extends AllFlowsPrecondition {
 	public async chatInputRun(interaction: ChatInputCommandInteraction) {
 		return this._sharedRun(interaction.user.id);
 	}
@@ -23,10 +24,14 @@ export class AllowedRole extends AllFlowsPrecondition {
 			return this.ok();
 		}
 
-		const formattedTime = time(userSettings.optedOutAt!, TimestampStyles.ShortDateTime);
+		const formattedTime = time(userSettings.optedOutAt!, TimestampStyles.LongDateShortTime);
 
 		return this.error({
-			message: `\n\n⛔ You opted out from highlight on ${formattedTime}.\nIf you'd like to use my features, you'll need to opt back in again by running **\`/highlight opt-in\`**.`,
+			message: `\n\n⛔ You opted out from Highlight on ${formattedTime}.\nIf you'd like to use my features, you'll need to opt back in by running ${resolveCommandMention(
+				'highlight',
+				null,
+				'opt-in',
+			)}.`,
 		});
 	}
 }

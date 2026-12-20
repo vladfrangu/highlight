@@ -86,3 +86,51 @@ export function createList(items: string[], maxItems = 100) {
 
 	return hidden > 0 ? [...shown, `-# …and ${hidden.toLocaleString()} more`] : shown;
 }
+
+/**
+ * Like {@link createList}, but stops once the lines would no longer fit in the given amount of characters
+ */
+export function createBoundedList(items: string[], maxCharacters = 3_000) {
+	const shown: string[] = [];
+	let used = 0;
+
+	for (const item of items) {
+		const line = `- ${item}`;
+
+		if (used + line.length + 1 > maxCharacters) {
+			break;
+		}
+
+		shown.push(line);
+		used += line.length + 1;
+	}
+
+	const hidden = items.length - shown.length;
+
+	return hidden > 0 ? [...shown, `-# …and ${hidden.toLocaleString()} more`] : shown;
+}
+
+/**
+ * Wraps user provided text, like a regular expression, in inline code so Discord shows it exactly as written.
+ * Nothing inside inline code is parsed as markdown, so the only characters that need care are backticks and line breaks:
+ * - line breaks would end the inline code, they are shown as spaces
+ * - content with backticks is wrapped in double backticks, padded so a backtick at either end is not read as a delimiter
+ * - a run of two or more backticks would close that wrapper, so a zero width space splits it up
+ */
+export function createInlineCode(content: string) {
+	const singleLine = content.replaceAll(/\s*\n\s*/g, ' ');
+
+	if (!singleLine.includes('`')) {
+		return `\`${singleLine}\``;
+	}
+
+	return `\`\` ${singleLine.replaceAll(/`(?=`)/g, '`\u200B')} \`\``;
+}
+
+/**
+ * Replies are only ephemeral in servers. In direct messages nobody else can see them,
+ * and an ephemeral reply would disappear from the conversation.
+ */
+export function resolveReplyFlags(context: { guildId: string | null }) {
+	return context.guildId ? EphemeralComponentsV2Flags : ComponentsV2Flags;
+}

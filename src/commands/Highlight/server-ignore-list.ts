@@ -6,6 +6,7 @@ import {
 	ApplicationCommandType,
 	ButtonBuilder,
 	ButtonStyle,
+	InteractionContextType,
 	ChannelType,
 	bold,
 	channelMention,
@@ -21,18 +22,13 @@ import {
 	EphemeralComponentsV2Flags,
 	NoMentions,
 	createInfoContainer,
-	createList,
 	createSeparator,
 	createSubheading,
 	createText,
 } from '#utils/components';
 import { getDatabaseMember } from '#utils/db';
-import {
-	Emojis,
-	HelpDetailedDescriptionReplacers,
-	pluralize,
-	resolveUserIdFromMessageOrInteraction,
-} from '#utils/misc';
+import { Emojis, HelpDetailedDescriptionReplacers, resolveUserIdFromMessageOrInteraction } from '#utils/misc';
+import { createServerIgnoreListPage } from '#utils/serverIgnoreList';
 import type { HelpCommand } from '../Miscellaneous/help.js';
 
 type AllowedChannel = ForumChannel | GuildTextBasedChannel;
@@ -91,7 +87,7 @@ const allowedChannelTypes = [
 			inlineCode(`${HelpDetailedDescriptionReplacers.UserMention} server-ignore-list clear`),
 		)}`,
 	].join('\n'),
-	preconditions: ['GuildOnly'],
+	preconditions: ['GuildOnly', 'UserNotOptedOut'],
 	aliases: ['block', 'block-list', 'block_list', 'server_ignore_list'],
 	generateDashLessAliases: true,
 	generateUnderscoreLessAliases: true,
@@ -234,7 +230,13 @@ export class ServerBlockCommand extends Subcommand {
 			throw new Error('unreachable.');
 		}
 
-		return this.addSubcommand(interaction, [{ type: 'user', value: interaction.targetUser }], false);
+		const args: BlockArgument[] = [{ type: 'user', value: interaction.targetUser }];
+
+		if (interaction.commandName.toLowerCase().includes('remove')) {
+			return this.removeSubcommand(interaction, args, false);
+		}
+
+		return this.addSubcommand(interaction, args, false);
 	}
 
 	public override registerApplicationCommands(registry: Subcommand.Registry) {
@@ -242,7 +244,7 @@ export class ServerBlockCommand extends Subcommand {
 			serverIgnoreList
 				.setName(this.name)
 				.setDescription(this.description)
-				.setDMPermission(false)
+				.setContexts(InteractionContextType.Guild)
 				.addSubcommand((add) =>
 					add
 						.setName('add')
@@ -276,11 +278,17 @@ export class ServerBlockCommand extends Subcommand {
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
-			ignoreUser.setName('Ignore user').setType(ApplicationCommandType.User).setDMPermission(false),
+			ignoreUser
+				.setName('Ignore user')
+				.setType(ApplicationCommandType.User)
+				.setContexts(InteractionContextType.Guild),
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
-			ignoreUser.setName('Remove ignored user').setType(ApplicationCommandType.User).setDMPermission(false),
+			ignoreUser
+				.setName('Remove ignored user')
+				.setType(ApplicationCommandType.User)
+				.setContexts(InteractionContextType.Guild),
 		);
 	}
 
@@ -623,50 +631,7 @@ export class ServerBlockCommand extends Subcommand {
 		receivedFromMessage: boolean,
 	) {
 		const userId = resolveUserIdFromMessageOrInteraction(messageOrInteraction);
-		const member = await getDatabaseMember(messageOrInteraction.guildId, userId);
-
-		if (member.ignoredUsers.length === 0 && member.ignoredChannels.length === 0) {
-			await messageOrInteraction.reply(
-				withDeprecationWarningForMessageCommands({
-					commandName: this.name,
-					guildId: messageOrInteraction.guildId,
-					receivedFromMessage,
-					options: {
-						components: [
-							createInfoContainer('You are not ignoring any users or channels from this server.'),
-						],
-						flags: EphemeralComponentsV2Flags,
-					},
-				}),
-			);
-
-			return;
-		}
-
-		const userCount = member.ignoredUsers.length;
-		const channelCount = member.ignoredChannels.length;
-
-		const container = createInfoContainer(
-			`You are ignoring ${bold(inlineCode(`${userCount}`))} ${pluralize(userCount, 'user', 'users')} and ${bold(
-				inlineCode(`${channelCount}`),
-			)} ${pluralize(channelCount, 'channel', 'channels')} in this server:`,
-		);
-
-		if (userCount) {
-			container
-				.addSeparatorComponents(createSeparator())
-				.addTextDisplayComponents(
-					createText(createSubheading('Users'), ...createList(member.ignoredUsers.map(userMention))),
-				);
-		}
-
-		if (channelCount) {
-			container
-				.addSeparatorComponents(createSeparator())
-				.addTextDisplayComponents(
-					createText(createSubheading('Channels'), ...createList(member.ignoredChannels.map(channelMention))),
-				);
-		}
+		const page = await createServerIgnoreListPage(messageOrInteraction.guildId, userId, 0);
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
@@ -674,7 +639,9 @@ export class ServerBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					components: [container],
+					components: [
+						page ?? createInfoContainer('You are not ignoring any users or channels from this server.'),
+					],
 					flags: EphemeralComponentsV2Flags,
 					allowedMentions: NoMentions,
 				},

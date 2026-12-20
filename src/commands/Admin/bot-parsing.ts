@@ -4,6 +4,7 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	InteractionContextType,
 	ChannelType,
 	PermissionFlagsBits,
 	bold,
@@ -302,7 +303,7 @@ export class BotParsingCommand extends Subcommand {
 			botParsing
 				.setName(this.name)
 				.setDescription(this.description)
-				.setDMPermission(false)
+				.setContexts(InteractionContextType.Guild)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
 				.addSubcommand((add) =>
 					add

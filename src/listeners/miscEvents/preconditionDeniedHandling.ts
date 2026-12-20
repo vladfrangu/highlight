@@ -9,7 +9,7 @@ import type {
 	MessageCommandDeniedPayload,
 } from '@sapphire/framework';
 import type { BaseMessageOptions, InteractionReplyOptions, MessageCreateOptions } from 'discord.js';
-import { ComponentsV2Flags, EphemeralComponentsV2Flags, createErrorContainer } from '#utils/components';
+import { ComponentsV2Flags, resolveReplyFlags, createErrorContainer } from '#utils/components';
 
 @ApplyOptions<Listener.Options>({ name: 'MessageCommandDenied', event: Events.MessageCommandDenied })
 export class MessageCommandDenied extends Listener<typeof Events.MessageCommandDenied> {
@@ -25,12 +25,12 @@ export class ChatInputCommandDenied extends Listener<typeof Events.ChatInputComm
 	public override async run(error: UserError, { interaction }: ChatInputCommandDeniedPayload) {
 		await makeAndSendDeniedMessage<InteractionReplyOptions>(error, async (options) => {
 			if (interaction.replied) {
-				return interaction.followUp({ ...options, flags: EphemeralComponentsV2Flags });
+				return interaction.followUp({ ...options, flags: resolveReplyFlags(interaction) });
 			} else if (interaction.deferred) {
 				return interaction.editReply({ ...options, flags: ComponentsV2Flags } as never);
 			}
 
-			return interaction.reply({ ...options, flags: EphemeralComponentsV2Flags });
+			return interaction.reply({ ...options, flags: resolveReplyFlags(interaction) });
 		});
 	}
 }
@@ -40,12 +40,12 @@ export class ContextMenuCommandDenied extends Listener<typeof Events.ContextMenu
 	public override async run(error: UserError, { interaction }: ContextMenuCommandDeniedPayload) {
 		await makeAndSendDeniedMessage<InteractionReplyOptions>(error, async (options) => {
 			if (interaction.replied) {
-				return interaction.followUp({ ...options, flags: EphemeralComponentsV2Flags });
+				return interaction.followUp({ ...options, flags: resolveReplyFlags(interaction) });
 			} else if (interaction.deferred) {
 				return interaction.editReply({ ...options, flags: ComponentsV2Flags } as never);
 			}
 
-			return interaction.reply({ ...options, flags: EphemeralComponentsV2Flags });
+			return interaction.reply({ ...options, flags: resolveReplyFlags(interaction) });
 		});
 	}
 }

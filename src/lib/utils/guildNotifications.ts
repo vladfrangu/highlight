@@ -10,7 +10,7 @@ export function createGuildNotification(title: string, guild: Guild, owner?: Use
 		`${bold(guild.name)} (${inlineCode(guild.id)})`,
 		'',
 		`- Members: ${bold(guild.memberCount.toLocaleString())} ${pluralize(guild.memberCount, 'member', 'members')}`,
-		`- Created at: ${time(guild.createdTimestamp, TimestampStyles.ShortDateTime)} (${guild.createdAt.toISOString()})`,
+		`- Created at: ${time(guild.createdTimestamp, TimestampStyles.LongDateShortTime)} (${guild.createdAt.toISOString()})`,
 		...(owner ? [`- Owner: ${getUserTag(owner)}`] : []),
 	];
 

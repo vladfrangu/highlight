@@ -55,6 +55,7 @@ export default defineConfig({
 		'perfectionist/sort-interfaces': ['error', sortOptions],
 		'typescript/consistent-type-definitions': ['error', 'interface'],
 		'typescript/dot-notation': 'off',
+		'typescript/no-deprecated': 'error',
 		'unicorn/prefer-export-from': 'error',
 	},
 });
