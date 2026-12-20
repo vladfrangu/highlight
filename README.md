@@ -50,6 +50,26 @@ pnpm build
 pnpm --filter highlight-bot start
 ```
 
+## Deploying
+
+Production runs both apps under [PM2](https://pm2.keymetrics.io/). After the installation steps above, run:
+
+```bash
+./scripts/setup-pm2.sh
+```
+
+The script:
+
+- installs PM2 and `pm2-logrotate` when they are missing,
+- sets `pm2-logrotate` to rotate daily, compress rotated files and keep 90 of them, so host logs are gone after 90 days,
+- starts `highlight-bot` and `highlight-maintenance` from `ecosystem.config.cjs` and saves the process list.
+
+It is safe to run again; steps that are already done are skipped. The retention period is the `LOG_RETENTION_DAYS` constant at the top of the script. `pm2 conf pm2-logrotate` shows the active settings. Run `pm2 startup` once per host so the saved processes come back after a reboot.
+
+The ecosystem file sets `LOG_LEVEL=info`. Queries are only logged at `debug`, so leave it at `info` or above in production.
+
+To deploy a new version, pull, run the installation commands again and then `pm2 reload ecosystem.config.cjs`.
+
 ## Development
 
 ```bash

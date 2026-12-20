@@ -1,6 +1,7 @@
 import '#setup';
 import process from 'node:process';
-import { container, LogLevel } from '@sapphire/framework';
+import { resolveLogLevel } from '@highlight/common/logger';
+import { container } from '@sapphire/framework';
 import { Time } from '@sapphire/time-utilities';
 import type { GuildMember, User } from 'discord.js';
 import { ActivityType, GatewayIntentBits, IntentsBitField, Options } from 'discord.js';
@@ -80,7 +81,7 @@ const client = new HighlightClient({
 	caseInsensitiveCommands: true,
 	logger: {
 		depth: 2,
-		level: runningUnderPm2 ? LogLevel.Info : LogLevel.Debug,
+		level: resolveLogLevel(),
 	},
 	// Reloads pieces when their compiled output changes, so `pnpm dev` picks up edits without a restart
 	hmr: {
