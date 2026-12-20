@@ -25,7 +25,6 @@
 		"node_modules",
 		"pnpm-lock.yaml",
 		"prisma/migrations",
-		"src.old",
 		"src/lib/generated"
 	]
 }
