@@ -31,6 +31,7 @@ import {
 } from '#utils/components';
 import type { EnsureArray } from '#utils/misc';
 import { excludeMessagesFromOptedOutAuthors, fetchOptedOutUserIds } from '#utils/optOut';
+import { canMemberReadPrivateThread } from '#utils/privateThreadAccess';
 import { UnknownUserTag, getUserTag } from '#utils/userTags';
 
 // Text displays share a 4000 character budget per message, so the context and the highlighted message are capped
@@ -405,6 +406,12 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				});
 				return;
 			}
+		}
+
+		// Step 5.1. Ensure the member can read the thread if it is private. Checked last, as it may need an API call
+		if (!(await canMemberReadPrivateThread(messageThatTriggered.channel, member))) {
+			this.container.logger.debug(`Member can't read private thread, will not highlight`, logParams);
+			return;
 		}
 
 		// Step 6. Build the notification based on the guild's style
