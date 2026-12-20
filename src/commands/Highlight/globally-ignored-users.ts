@@ -17,9 +17,22 @@ import {
 	GloballyIgnoredUsersClearIdFactory,
 } from '#customIds/globally-ignored-users';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
+import {
+	EphemeralComponentsV2Flags,
+	NoMentions,
+	createInfoContainer,
+	createList,
+	createSeparator,
+	createSubheading,
+	createText,
+} from '#utils/components';
 import { getDatabaseUser } from '#utils/db';
-import { createInfoEmbed } from '#utils/embeds';
-import { Emojis, HelpDetailedDescriptionReplacers, resolveUserIdFromMessageOrInteraction } from '#utils/misc';
+import {
+	Emojis,
+	HelpDetailedDescriptionReplacers,
+	pluralize,
+	resolveUserIdFromMessageOrInteraction,
+} from '#utils/misc';
 import type { HelpCommand } from '../Miscellaneous/help.js';
 
 @ApplyOptions<Subcommand.Options>({
@@ -83,12 +96,12 @@ export class GlobalBlockCommand extends Subcommand {
 							guildId: message.guildId!,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user to add to your global ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -116,12 +129,12 @@ export class GlobalBlockCommand extends Subcommand {
 							guildId: message.guildId!,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user to remove from your global ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -226,8 +239,10 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('You need to provide at least one user to add to your ignore list')],
-						ephemeral: true,
+						components: [
+							createInfoContainer('You need to provide at least one user to add to your ignore list'),
+						],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -274,8 +289,8 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your global ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your global ignore list.')],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -292,14 +307,18 @@ export class GlobalBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your global ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your global ignore list:');
 
 		if (added.length) {
-			embed.addFields({ name: 'Added', value: added.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Added'), ...added));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Already added', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Already added'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -308,8 +327,9 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
@@ -331,12 +351,12 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								'You need to provide at least one user to remove from your global ignore list',
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -383,8 +403,8 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your global ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your global ignore list.')],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -401,14 +421,18 @@ export class GlobalBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your global ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your global ignore list:');
 
 		if (removed.length) {
-			embed.addFields({ name: 'Removed', value: removed.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Removed'), ...removed));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Not present', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Not present'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -417,8 +441,9 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
@@ -436,32 +461,35 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [createInfoEmbed('Are you sure you want to clear your ignore list?')],
-					ephemeral: true,
 					components: [
-						new ActionRowBuilder<ButtonBuilder>().addComponents(
-							new ButtonBuilder()
-								.setLabel('Confirm')
-								.setStyle(ButtonStyle.Danger)
-								.setCustomId(
-									GloballyIgnoredUsersClearIdFactory.encodeId({
-										userId: id,
-										action: GloballyIgnoredUsersClearCustomIdActions.Confirm,
-									}).unwrap(),
-								)
-								.setEmoji('🧹'),
-							new ButtonBuilder()
-								.setLabel('Cancel')
-								.setStyle(ButtonStyle.Secondary)
-								.setCustomId(
-									GloballyIgnoredUsersClearIdFactory.encodeId({
-										userId: id,
-										action: GloballyIgnoredUsersClearCustomIdActions.Reject,
-									}).unwrap(),
-								)
-								.setEmoji('❌'),
+						createInfoContainer(
+							'Are you sure you want to clear your global ignore list?',
+						).addActionRowComponents(
+							new ActionRowBuilder<ButtonBuilder>().addComponents(
+								new ButtonBuilder()
+									.setLabel('Confirm')
+									.setStyle(ButtonStyle.Danger)
+									.setCustomId(
+										GloballyIgnoredUsersClearIdFactory.encodeId({
+											userId: id,
+											action: GloballyIgnoredUsersClearCustomIdActions.Confirm,
+										}).unwrap(),
+									)
+									.setEmoji('🧹'),
+								new ButtonBuilder()
+									.setLabel('Cancel')
+									.setStyle(ButtonStyle.Secondary)
+									.setCustomId(
+										GloballyIgnoredUsersClearIdFactory.encodeId({
+											userId: id,
+											action: GloballyIgnoredUsersClearCustomIdActions.Reject,
+										}).unwrap(),
+									)
+									.setEmoji('❌'),
+							),
 						),
 					],
+					flags: EphemeralComponentsV2Flags,
 				},
 			}),
 		);
@@ -481,8 +509,8 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('You are not ignoring any users globally.')],
-						ephemeral: true,
+						components: [createInfoContainer('You are not ignoring any users globally.')],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -490,7 +518,32 @@ export class GlobalBlockCommand extends Subcommand {
 			return;
 		}
 
-		1;
+		const count = userData.globallyIgnoredUsers.length;
+
+		await messageOrInteraction.reply(
+			withDeprecationWarningForMessageCommands({
+				commandName: this.name,
+				guildId: messageOrInteraction.guildId,
+				receivedFromMessage,
+				options: {
+					components: [
+						createInfoContainer(
+							`You are globally ignoring ${bold(inlineCode(`${count}`))} ${pluralize(count, 'user', 'users')}:`,
+						)
+							.addSeparatorComponents(createSeparator())
+							.addTextDisplayComponents(
+								createText(
+									...createList(
+										userData.globallyIgnoredUsers.map((user) => userMention(user.ignoredUserId)),
+									),
+								),
+							),
+					],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
+				},
+			}),
+		);
 	}
 
 	private async resolveMessageArgs(args: Args) {

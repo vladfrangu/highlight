@@ -25,6 +25,7 @@ declare module '@skyra/env-utilities' {
 
 // #region Sapphire config
 import { ApplicationCommandRegistries, container, LogLevel, RegisterBehavior } from '@sapphire/framework';
+import '@sapphire/plugin-hmr/register';
 import '@sapphire/plugin-logger/register';
 
 const { useDevelopmentGuildIds } = await import('#hooks/useDevelopmentGuildIds');

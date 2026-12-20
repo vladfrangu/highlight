@@ -7,6 +7,8 @@ export default defineConfig({
 			{ find: '#generated', replacement: resolve('src/lib/generated') },
 			{ find: '#internals', replacement: resolve('src/lib/internals') },
 			{ find: '#hooks', replacement: resolve('src/lib/utils/hooks') },
+			{ find: '#customIds', replacement: resolve('src/lib/structures/customIds') },
+			{ find: '#structures', replacement: resolve('src/lib/structures') },
 			{ find: '#setup', replacement: resolve('src/lib/utils/setup.ts') },
 			{ find: '#types', replacement: resolve('src/lib/types') },
 			{ find: '#utils', replacement: resolve('src/lib/utils') },

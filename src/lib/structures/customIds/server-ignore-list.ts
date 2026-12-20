@@ -2,7 +2,7 @@ import { none, some } from '@sapphire/framework';
 import { createCustomIdFactory } from '#utils/customIds';
 
 export const ServerIgnoreListClearIdFactory = createCustomIdFactory({
-	prefix: 'server_ignore_list.clear:',
+	prefix: 'sil.clear:',
 	decoder(id) {
 		const split = id.split(':');
 

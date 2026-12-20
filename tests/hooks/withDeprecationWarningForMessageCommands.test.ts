@@ -1,63 +1,84 @@
-import { MessageLimits } from '@sapphire/discord-utilities';
-import { deepClone } from '@sapphire/utilities';
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	EmbedBuilder,
+	Collection,
+	ContainerBuilder,
+	MessageFlags,
 	OAuth2Routes,
 	OAuth2Scopes,
 	PermissionFlagsBits,
 	PermissionsBitField,
-	StringSelectMenuBuilder,
 	bold,
-	hyperlink,
+	chatInputApplicationCommandMention,
 	inlineCode,
 } from 'discord.js';
-import type { Client, MessageActionRowComponentBuilder } from 'discord.js';
-import { createInfoEmbed } from '#utils/embeds';
+import type { Client, InteractionReplyOptions, MessageCreateOptions } from 'discord.js';
+import { createInfoContainer, createSeparator, createText } from '#utils/components';
+
+const generateInvite = vi.hoisted(() => vi.fn<Client['generateInvite']>());
 
 vi.mock('@sapphire/framework', async (importActual) => {
 	// eslint-disable-next-line @typescript-eslint/consistent-type-imports
 	const actual = await importActual<typeof import('@sapphire/framework')>();
+
+	generateInvite.mockImplementation(
+		// eslint-disable-next-line unicorn/no-object-as-default-parameter
+		(options = { scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands] }) => {
+			const query = new URLSearchParams({
+				client_id: '1',
+				scope: options.scopes.join(' '),
+			});
+
+			if (options.permissions) {
+				const resolved = PermissionsBitField.resolve(options.permissions);
+				if (resolved) {
+					query.set('permissions', resolved.toString());
+				}
+			}
+
+			if (options.guild) {
+				query.set('guild_id', options.guild as string);
+			}
+
+			return `${OAuth2Routes.authorizationURL}?${query.toString()}`;
+		},
+	);
+
+	// Only the `test` command is registered globally, `guild-test` is only registered in guild `1`
+	const commands = new Map([
+		[
+			'test',
+			{
+				applicationCommandRegistry: {
+					globalChatInputCommandIds: new Set(['100']),
+					guildIdToChatInputCommandIds: new Collection(),
+				},
+			},
+		],
+		[
+			'guild-test',
+			{
+				applicationCommandRegistry: {
+					globalChatInputCommandIds: new Set(),
+					guildIdToChatInputCommandIds: new Collection([['1', new Set(['200'])]]),
+				},
+			},
+		],
+	]);
+
 	return {
 		...actual,
-		container: {
-			client: {
-				generateInvite: vi.fn(
-					(
-						// eslint-disable-next-line unicorn/no-object-as-default-parameter
-						options: Parameters<Client['generateInvite']>[0] = {
-							scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
-						},
-					) => {
-						const query = new URLSearchParams({
-							client_id: '1',
-							scope: options.scopes.join(' '),
-						});
-
-						if (options.permissions) {
-							const resolved = PermissionsBitField.resolve(options.permissions);
-							if (resolved) {
-								query.set('permissions', resolved.toString());
-							}
-						}
-
-						if (options.guild) {
-							query.set('guild_id', options.guild as string);
-						}
-
-						return `${OAuth2Routes.authorizationURL}?${query.toString()}`;
-					},
-				),
-			},
-		},
+		container: { client: { generateInvite }, stores: new Map([['commands', commands]]) },
 	};
 });
 
 const { container } = await import('@sapphire/framework');
-const { withDeprecationWarningForMessageCommands, withDeprecationWarningOnEmbedForMessageCommands } =
-	await import('#hooks/withDeprecationWarningForMessageCommands');
+const {
+	withDeprecationWarningForMessageCommands,
+	createDeprecationNotice,
+	createDeprecationSection,
+	createReauthorizeButton,
+} = await import('#hooks/withDeprecationWarningForMessageCommands');
 
 const invite = container.client.generateInvite({
 	scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands],
@@ -73,231 +94,173 @@ const invite = container.client.generateInvite({
 const authButton = new ButtonBuilder()
 	.setStyle(ButtonStyle.Link)
 	.setURL(invite)
-	.setLabel('Re-authorize me with slash commands!')
+	.setLabel('Re-authorize')
 	.setEmoji('🤖');
 
-const twentyFiveFields = () => Array.from({ length: 25 }, () => ({ name: 'example', value: 'owo' }));
+const noticeLines = [
+	'# -# Did you know?',
+	`-# Message commands are ${bold('deprecated')}. Use ${chatInputApplicationCommandMention('test', '100')} instead.`,
+];
+
+const reauthorizeLine = `-# Slash commands not showing up? ${bold('Re-authorize')} me and try again.`;
 
 describe('message command deprecation hooks', () => {
-	describe('withDeprecationWarningOnEmbedForMessageCommands', () => {
-		describe('given embed with too many fields, then it should update the description', () => {
-			test('given no button notice, it should just warn about the migration', () => {
-				const embed = createInfoEmbed().setFields(twentyFiveFields());
-				withDeprecationWarningOnEmbedForMessageCommands(embed, 'test');
-
-				expect(embed.data.description).toEqual(
-					[
-						`> ${bold('Did you know?')}`,
-						`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-						`> You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
-					].join('\n'),
-				);
-			});
-
-			test('given button notice, it should warn about the migration and link in the event of missing components', () => {
-				const embed = createInfoEmbed().setFields(twentyFiveFields());
-				withDeprecationWarningOnEmbedForMessageCommands(embed, 'test', invite);
-
-				expect(embed.data.description).toEqual(
-					[
-						`> ${bold('Did you know?')}`,
-						`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-						`> You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
-						`> If you don't see the slash commands popping up when you type ${bold(
-							inlineCode(`/test`),
-						)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-							hyperlink('here to re-authorize', invite),
-						)}) and try again!`,
-					].join('\n'),
-				);
-			});
-
-			test('given embed with existing description, it should append the warning to the description', () => {
-				const embed = createInfoEmbed('Hey there!').setFields(twentyFiveFields());
-				withDeprecationWarningOnEmbedForMessageCommands(embed, 'test');
-
-				expect(embed.data.description).toEqual(
-					[
-						'Hey there!',
-						'',
-						`> ${bold('Did you know?')}`,
-						`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-						`> You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
-					].join('\n'),
-				);
-			});
+	describe('createDeprecationNotice', () => {
+		test('given no re-authorize url, it should just warn about the migration', () => {
+			expect(createDeprecationNotice('test').toJSON().content).toEqual(noticeLines.join('\n'));
 		});
 
-		describe('given embed with enough space for a field, then it should add a field about the migration', () => {
-			test('given no button notice, it should just warn about the migration', () => {
-				const embed = createInfoEmbed();
-				withDeprecationWarningOnEmbedForMessageCommands(embed, 'test');
+		test('given a re-authorize url, it should also link to it', () => {
+			expect(createDeprecationNotice('test', invite).toJSON().content).toEqual(
+				[...noticeLines, reauthorizeLine].join('\n'),
+			);
+		});
 
-				expect(embed.data.fields).toHaveLength(1);
-				expect(embed.data.fields![0].name).toEqual('Did you know?');
-				expect(embed.data.fields![0].value).toEqual(
-					[
-						`Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-						`You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
-					].join('\n'),
-				);
-			});
+		test('given a command only registered in the guild, it should mention the guild command', () => {
+			expect(createDeprecationNotice('guild-test', null, '1').toJSON().content).toContain(
+				chatInputApplicationCommandMention('guild-test', '200'),
+			);
+		});
 
-			test('given button notice, it should warn about the migration and link in the event of missing components', () => {
-				const embed = createInfoEmbed();
-				withDeprecationWarningOnEmbedForMessageCommands(embed, 'test', invite);
+		test('given an unregistered command, it should fall back to inline code', () => {
+			expect(createDeprecationNotice('unknown').toJSON().content).toContain(bold(inlineCode('/unknown')));
+		});
+	});
 
-				expect(embed.data.fields).toHaveLength(1);
-				expect(embed.data.fields![0].name).toEqual('Did you know?');
-				expect(embed.data.fields![0].value).toEqual(
-					[
-						`Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-						`You should use the ${bold(inlineCode(`/test`))} slash command instead!`,
-						`If you don't see the slash commands popping up when you type ${bold(
-							inlineCode(`/test`),
-						)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-							hyperlink('here to re-authorize', invite),
-						)}) and try again!`,
-					].join('\n'),
-				);
-			});
+	describe('createReauthorizeButton', () => {
+		test('it should create a link button to the invite', () => {
+			expect(createReauthorizeButton(invite).toJSON()).toEqual(authButton.toJSON());
+		});
+	});
+
+	describe('createDeprecationSection', () => {
+		test('it should put the notice next to the re-authorize button', () => {
+			const section = createDeprecationSection('test', invite).toJSON();
+
+			expect(section.components).toEqual([createDeprecationNotice('test', invite).toJSON()]);
+			expect(section.accessory).toEqual(authButton.toJSON());
 		});
 	});
 
 	describe('withDeprecationWarningForMessageCommands', () => {
 		test('given options received from an interaction, then it should return the exact same data', () => {
-			const original = { content: 'hi' };
+			const original: InteractionReplyOptions = {
+				components: [createInfoContainer('hi')],
+				flags: MessageFlags.IsComponentsV2,
+			};
 
 			const result = withDeprecationWarningForMessageCommands({
 				commandName: 'test',
 				guildId: '1',
-				options: deepClone(original),
+				options: original,
 				receivedFromMessage: false,
 			});
 
-			expect(result).toStrictEqual(original);
+			expect(result).toBe(original);
 		});
 
 		describe('given options received from a message, then it should return the data with extra information about the deprecation', () => {
-			test('given only content, it should add an embed and button', () => {
-				const original = { content: 'Hi' };
+			test('given no components, it should add a container with the notice and button', () => {
+				const options: MessageCreateOptions = {};
 
 				const result = withDeprecationWarningForMessageCommands({
 					commandName: 'test',
 					guildId: '1',
-					options: deepClone(original),
+					options,
 					receivedFromMessage: true,
 				});
 
-				const expected = {
-					...original,
-					embeds: [withDeprecationWarningOnEmbedForMessageCommands(createInfoEmbed(), 'test', invite)],
-					components: [new ActionRowBuilder().addComponents(authButton)],
-				};
-
-				expect(result).toEqual(expected);
+				expect(result.flags).toEqual(MessageFlags.IsComponentsV2);
+				expect(result.components).toHaveLength(1);
+				expect(result.components![0]).toBeInstanceOf(ContainerBuilder);
+				expect((result.components![0] as ContainerBuilder).toJSON()).toEqual(
+					createInfoContainer().addSectionComponents(createDeprecationSection('test', invite)).toJSON(),
+				);
 			});
 
-			test('given an embed, it should enhance it with the deprecation warning', () => {
-				const original = { embeds: [EmbedBuilder.from(createInfoEmbed('Hey there!'))] };
+			test('given a container, it should append the notice and button to it without mutating the original', () => {
+				const original = createInfoContainer('Hey there!');
+				const originalJson = original.toJSON();
 
 				const result = withDeprecationWarningForMessageCommands({
 					commandName: 'test',
 					guildId: '1',
-					options: deepClone(original),
+					options: { components: [original], flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral },
 					receivedFromMessage: true,
 				});
 
-				const expected = {
-					embeds: [withDeprecationWarningOnEmbedForMessageCommands(original.embeds[0], 'test', invite)],
-					components: [new ActionRowBuilder().addComponents(authButton)],
-				};
-
-				expect(result).toEqual(expected);
+				expect(original.toJSON()).toEqual(originalJson);
+				expect(result.components).toHaveLength(1);
+				expect((result.components![0] as ContainerBuilder).toJSON()).toEqual(
+					createInfoContainer('Hey there!')
+						.addSeparatorComponents(createSeparator())
+						.addSectionComponents(createDeprecationSection('test', invite))
+						.toJSON(),
+				);
 			});
 
-			test('given content and an action row, it should add another action row', () => {
-				const original = {
-					content: 'Hi',
-					components: [new ActionRowBuilder<MessageActionRowComponentBuilder>()],
-				};
+			test('given multiple containers, it should append to the last one', () => {
+				const first = createInfoContainer('First');
+				const second = createInfoContainer('Second');
 
 				const result = withDeprecationWarningForMessageCommands({
 					commandName: 'test',
 					guildId: '1',
-					options: deepClone(original),
+					options: { components: [first, second], flags: MessageFlags.IsComponentsV2 },
 					receivedFromMessage: true,
 				});
 
-				const expected = {
-					...original,
-					embeds: [withDeprecationWarningOnEmbedForMessageCommands(createInfoEmbed(), 'test', invite)],
-					components: [...original.components, new ActionRowBuilder().addComponents(authButton)],
-				};
-
-				expect(result).toEqual(expected);
+				expect(result.components).toHaveLength(2);
+				expect(result.components![0]).toBe(first);
+				expect((result.components![1] as ContainerBuilder).toJSON()).toEqual(
+					createInfoContainer('Second')
+						.addSeparatorComponents(createSeparator())
+						.addSectionComponents(createDeprecationSection('test', invite))
+						.toJSON(),
+				);
 			});
 
-			test('given content and maximum action rows, it should add the auth button on the first available action row', () => {
-				const original = {
-					content: 'Hi',
-					components: Array.from(
-						{ length: MessageLimits.MaximumActionRows },
-						() => new ActionRowBuilder<MessageActionRowComponentBuilder>(),
-					),
-				};
+			test('given top level components without a container, it should add a container after them', () => {
+				const text = createText('Hi');
 
 				const result = withDeprecationWarningForMessageCommands({
 					commandName: 'test',
 					guildId: '1',
-					options: deepClone(original),
+					options: { components: [text], flags: MessageFlags.IsComponentsV2 },
 					receivedFromMessage: true,
 				});
 
-				const expected = {
-					content: 'Hi',
-					embeds: [withDeprecationWarningOnEmbedForMessageCommands(createInfoEmbed(), 'test', invite)],
-					components: [...original.components],
-				};
-
-				// Add the button to the "first" free row
-				expected.components[0].addComponents(authButton);
-
-				expect(result).toStrictEqual(expected);
+				expect(result.components).toHaveLength(2);
+				expect(result.components![0]).toBe(text);
+				expect(result.components![1]).toBeInstanceOf(ContainerBuilder);
 			});
 
-			test('given content and maximum action rows, where some have select menus, it should add the auth button on the first available action row', () => {
-				const original = {
-					content: 'Hi',
-					components: Array.from({ length: MessageLimits.MaximumActionRows }, (_, index) => {
-						const row = new ActionRowBuilder<MessageActionRowComponentBuilder>();
-
-						// Even rows get a select menu
-						if (index % 2 === 0) {
-							row.setComponents(new StringSelectMenuBuilder());
-						}
-
-						return row;
-					}),
-				};
-
+			test('it should strip the ephemeral flag and keep the other flags', () => {
 				const result = withDeprecationWarningForMessageCommands({
 					commandName: 'test',
 					guildId: '1',
-					options: deepClone(original),
+					options: {
+						components: [createInfoContainer('hi')],
+						flags:
+							MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral | MessageFlags.SuppressNotifications,
+					},
 					receivedFromMessage: true,
 				});
 
-				const expected = {
-					content: 'Hi',
-					embeds: [withDeprecationWarningOnEmbedForMessageCommands(createInfoEmbed(), 'test', invite)],
-					components: [...original.components],
-				};
+				expect(result.flags).toEqual(MessageFlags.IsComponentsV2 | MessageFlags.SuppressNotifications);
+			});
 
-				// Add the button to the "first" free row
-				expected.components[1].addComponents(authButton);
+			test('it should use the guild id when generating the invite', () => {
+				const options: MessageCreateOptions = {};
 
-				expect(result).toStrictEqual(expected);
+				withDeprecationWarningForMessageCommands({
+					commandName: 'test',
+					guildId: '123',
+					options,
+					receivedFromMessage: true,
+				});
+
+				expect(generateInvite).toHaveBeenLastCalledWith(expect.objectContaining({ guild: '123' }));
 			});
 		});
 	});

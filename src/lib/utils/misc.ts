@@ -34,7 +34,7 @@ export const inviteOptions: InviteGenerationOptions = {
 
 export const InviteButton = new ButtonBuilder() //
 	.setStyle(ButtonStyle.Link)
-	.setLabel('Add me to your server!')
+	.setLabel('Invite me')
 	.setEmoji({ name: '🎉' });
 
 export const RegularExpressionCaseSensitiveMatch = '$$HIGHLIGHT_CASE_SENSITIVE$$';

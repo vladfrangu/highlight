@@ -1,77 +1,54 @@
 import { container } from '@sapphire/framework';
-import { deepClone } from '@sapphire/utilities';
 import {
-	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	ComponentType,
-	EmbedBuilder,
+	ContainerBuilder,
+	MessageFlags,
+	MessageFlagsBitField,
+	SectionBuilder,
 	bold,
-	hyperlink,
-	inlineCode,
 	type InteractionReplyOptions,
-	type MessageActionRowComponentBuilder,
 	type MessageCreateOptions,
+	type MessageFlagsResolvable,
 	type WebhookMessageEditOptions,
 } from 'discord.js';
-import { createInfoEmbed } from '#utils/embeds';
+import { resolveCommandMention } from '#utils/commandMentions';
+import { createInfoContainer, createSeparator, createText } from '#utils/components';
 import { inviteOptions } from '#utils/misc';
 
-export function withDeprecationWarningOnEmbedForMessageCommands(
-	embed: EmbedBuilder,
+export function createDeprecationNotice(
 	commandName: string,
-	buttonNotice: string | null = null,
+	reauthorizeUrl: string | null = null,
+	guildId: string | null = null,
 ) {
-	// Add it to the description
-	if (embed.data.fields?.length === 25) {
-		embed.setDescription(
-			[
-				embed.data.description ?? undefined,
-				embed.data.description ? '' : undefined,
-				`> ${bold('Did you know?')}`,
-				`> Message based commands are ${bold('deprecated')}, and will be removed in the future.`,
-				`> You should use the ${bold(inlineCode(`/${commandName}`))} slash command instead!`,
-				buttonNotice
-					? `> If you don't see the slash commands popping up when you type ${bold(
-							inlineCode(`/${commandName}`),
-						)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-							hyperlink('here to re-authorize', buttonNotice),
-						)}) and try again!`
-					: undefined,
-			]
-				.filter((item) => typeof item === 'string')
-				.join('\n'),
-		);
-	}
-	// Add a field if we can
-	else {
-		embed.addFields({
-			name: 'Did you know?',
-			value: [
-				`Message based commands are ${bold(
-					'deprecated',
-				)}, and will be removed in the future.\nYou should use the ${bold(
-					inlineCode(`/${commandName}`),
-				)} slash command instead!`,
-				buttonNotice
-					? `If you don't see the slash commands popping up when you type ${bold(
-							inlineCode(`/${commandName}`),
-						)}, click the ${bold('Re-authorize')} button if present (or click ${bold(
-							hyperlink('here to re-authorize', buttonNotice),
-						)}) and try again!`
-					: undefined,
-			]
-				.filter((item) => typeof item === 'string')
-				.join('\n'),
-		});
-	}
-
-	return embed;
+	return createText(
+		'# -# Did you know?',
+		`-# Message commands are ${bold('deprecated')}. Use ${resolveCommandMention(commandName, guildId)} instead.`,
+		...(reauthorizeUrl ? [`-# Slash commands not showing up? ${bold('Re-authorize')} me and try again.`] : []),
+	);
 }
 
-export function withDeprecationWarningForMessageCommands<
-	TOptions extends InteractionReplyOptions | MessageCreateOptions | WebhookMessageEditOptions,
->({
+export function createReauthorizeButton(reauthorizeUrl: string) {
+	return new ButtonBuilder()
+		.setStyle(ButtonStyle.Link)
+		.setURL(reauthorizeUrl)
+		.setLabel('Re-authorize')
+		.setEmoji('🤖');
+}
+
+export function createDeprecationSection(commandName: string, reauthorizeUrl: string, guildId: string | null = null) {
+	return new SectionBuilder()
+		.addTextDisplayComponents(createDeprecationNotice(commandName, reauthorizeUrl, guildId))
+		.setButtonAccessory(createReauthorizeButton(reauthorizeUrl));
+}
+
+type ReplyOptions = InteractionReplyOptions | MessageCreateOptions | WebhookMessageEditOptions;
+
+/**
+ * Appends the message command deprecation notice to a Components v2 payload.
+ * The notice goes inside the last container when there is one, otherwise in a new one.
+ */
+export function withDeprecationWarningForMessageCommands<TOptions extends ReplyOptions>({
 	options,
 	commandName,
 	receivedFromMessage,
@@ -81,75 +58,36 @@ export function withDeprecationWarningForMessageCommands<
 	guildId: string | null;
 	options: TOptions;
 	receivedFromMessage: boolean;
-}) {
+}): TOptions {
 	// If we didn't get it from messages, might as well not do anything
 	if (!receivedFromMessage) {
 		return options;
 	}
-
-	const cloned = deepClone(options);
 
 	const invite = container.client.generateInvite({
 		...inviteOptions,
 		guild: guildId ?? undefined,
 	});
 
-	// If we have embeds, use the previous behavior
-	if (cloned.embeds?.length) {
-		const [first, ...rest] = cloned.embeds;
+	const notice = createDeprecationSection(commandName, invite, guildId);
 
-		cloned.embeds = [
-			withDeprecationWarningOnEmbedForMessageCommands(EmbedBuilder.from(first), commandName, invite),
-			...rest,
-		];
-	}
-	// Create embed with the warning
-	else {
-		cloned.embeds = [withDeprecationWarningOnEmbedForMessageCommands(createInfoEmbed(), commandName, invite)];
-	}
+	const components = [...(options.components ?? [])];
+	const lastContainerIndex = components.findLastIndex((component) => component instanceof ContainerBuilder);
 
-	const authButton = new ButtonBuilder()
-		.setStyle(ButtonStyle.Link)
-		.setURL(invite)
-		.setLabel('Re-authorize me with slash commands!')
-		.setEmoji('🤖');
+	if (lastContainerIndex === -1) {
+		components.push(createInfoContainer().addSectionComponents(notice));
+	} else {
+		const original = components[lastContainerIndex] as ContainerBuilder;
 
-	if (cloned.components?.length) {
-		const casted = cloned.components as ActionRowBuilder<MessageActionRowComponentBuilder>[];
-		// We have components. If we have 5 rows (unlikely), we cannot do anything but piggyback off of the first free row
-		// Otherwise, we just push a new row
-		if (casted.length === 5) {
-			const freeRow = casted.find((row) => {
-				if (row.components.length === 5) {
-					return false;
-				}
-
-				if (row.components.length) {
-					return ![
-						ComponentType.StringSelect,
-						ComponentType.UserSelect,
-						ComponentType.RoleSelect,
-						ComponentType.MentionableSelect,
-						ComponentType.ChannelSelect,
-					].some((type) => row.components[0].data.type !== type);
-				}
-
-				return true;
-			});
-
-			if (freeRow) {
-				freeRow.components.push(authButton);
-			}
-		} else {
-			(cloned.components as ActionRowBuilder[]).push(
-				new ActionRowBuilder<ButtonBuilder>().addComponents(authButton),
-			);
-		}
-	}
-	// We don't have any components, so we can just add a new one
-	else {
-		cloned.components = [new ActionRowBuilder<ButtonBuilder>().addComponents(authButton)];
+		components[lastContainerIndex] = new ContainerBuilder(original.toJSON())
+			.addSeparatorComponents(createSeparator())
+			.addSectionComponents(notice);
 	}
 
-	return cloned;
+	// Messages cannot be ephemeral, and must always be flagged as Components v2
+	const flags =
+		(MessageFlagsBitField.resolve((options.flags ?? 0) as MessageFlagsResolvable) & ~MessageFlags.Ephemeral) |
+		MessageFlags.IsComponentsV2;
+
+	return { ...options, components, flags };
 }
