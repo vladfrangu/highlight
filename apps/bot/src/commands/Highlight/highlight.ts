@@ -15,6 +15,7 @@ import {
 } from 'discord.js';
 import type { ContainerBuilder } from 'discord.js';
 import { HighlightCommandCustomIdActions, HighlightCommandIdFactory } from '#customIds/highlight';
+import type { NotificationStyle } from '#generated/prisma/client';
 import { resolveCommandMention } from '#utils/commandMentions';
 import {
 	resolveReplyFlags,
@@ -27,6 +28,7 @@ import {
 } from '#utils/components';
 import { getDatabaseUser } from '#utils/db';
 import { Emojis, PrivacyPolicyButton, SupportServerButton, TermsOfServiceButton, pluralize } from '#utils/misc';
+import { NotificationStyleEntries, NotificationStyles, isNotificationStyle } from '#utils/notificationStyles';
 import { createUserDataArchive } from '#utils/userData';
 
 type Interaction = Subcommand.ChatInputCommandInteraction;
@@ -35,6 +37,10 @@ const MinimumGracePeriod = Time.Second;
 const MaximumGracePeriod = Time.Day;
 
 const durationFormatter = new DurationFormatter();
+
+// The option value for following the server, stored as `null`
+const FollowServerStyle = 'FollowServer';
+const FollowServerStyleLabel = 'Follow the server';
 
 @ApplyOptions<Subcommand.Options>({
 	description: 'Control your Highlight settings, your data, and whether Highlight processes your messages',
@@ -60,6 +66,12 @@ const durationFormatter = new DurationFormatter();
 		`${Emojis.ChatInputCommands} ${bold(inlineCode('/highlight grace-period set duration:<duration>'))}, ${bold(
 			inlineCode('/highlight grace-period clear'),
 		)} and ${bold(inlineCode('/highlight grace-period show'))}`,
+		'',
+		quote('Receive less in your notifications than a server allows, down to a link only:'),
+		'',
+		`${Emojis.ChatInputCommands} ${bold(inlineCode('/highlight notification-style set style:<style>'))} and ${bold(
+			inlineCode('/highlight notification-style show'),
+		)}`,
 		'',
 		quote('Check, and reset, the cooldown that applies when I cannot message you:'),
 		'',
@@ -92,6 +104,22 @@ export class HighlightCommand extends Subcommand {
 				{ name: 'set', chatInputRun: async (interaction: Interaction) => this.gracePeriodSet(interaction) },
 				{ name: 'clear', chatInputRun: async (interaction: Interaction) => this.gracePeriodClear(interaction) },
 				{ name: 'show', chatInputRun: async (interaction: Interaction) => this.gracePeriodShow(interaction) },
+			],
+		},
+		{
+			name: 'notification-style',
+			type: 'group',
+			entries: [
+				{
+					name: 'set',
+					preconditions: ['UserNotOptedOut'],
+					chatInputRun: async (interaction: Interaction) => this.notificationStyleSet(interaction),
+				},
+				{
+					name: 'show',
+					preconditions: ['UserNotOptedOut'],
+					chatInputRun: async (interaction: Interaction) => this.notificationStyleShow(interaction),
+				},
 			],
 		},
 	];
@@ -158,6 +186,32 @@ export class HighlightCommand extends Subcommand {
 						)
 						.addSubcommand((show) =>
 							show.setName('show').setDescription('Shows your current grace period'),
+						),
+				)
+				.addSubcommandGroup((notificationStyle) =>
+					notificationStyle
+						.setName('notification-style')
+						.setDescription('Receive less in your notifications than a server allows')
+						.addSubcommand((set) =>
+							set
+								.setName('set')
+								.setDescription('Sets how much your notifications contain, in every server')
+								.addStringOption((style) =>
+									style
+										.setName('style')
+										.setDescription('A server that allows less than this still decides')
+										.setRequired(true)
+										.addChoices(
+											{ name: FollowServerStyleLabel, value: FollowServerStyle },
+											...NotificationStyleEntries.map(([value, { label }]) => ({
+												name: label,
+												value,
+											})),
+										),
+								),
+						)
+						.addSubcommand((show) =>
+							show.setName('show').setDescription('Shows your current notification style'),
 						),
 				),
 		);
@@ -435,5 +489,57 @@ export class HighlightCommand extends Subcommand {
 					: 'You have no grace period, you are always highlighted right away.',
 			),
 		);
+	}
+
+	private async notificationStyleSet(interaction: Interaction) {
+		const input = interaction.options.getString('style', true);
+
+		if (input !== FollowServerStyle && !isNotificationStyle(input)) {
+			await this.reply(interaction, createErrorContainer('That is not a notification style I know.'));
+			return;
+		}
+
+		const notificationStyle = input === FollowServerStyle ? null : input;
+		const userId = interaction.user.id;
+
+		// Following the server is the default, so there is no need to create a row for it
+		await (notificationStyle
+			? this.container.prisma.user.upsert({
+					where: { id: userId },
+					create: { id: userId, notificationStyle },
+					update: { notificationStyle },
+				})
+			: this.container.prisma.user.updateMany({ where: { id: userId }, data: { notificationStyle } }));
+
+		await this.reply(
+			interaction,
+			createSuccessContainer(...this.describeNotificationStyle(notificationStyle, 'is now')),
+		);
+	}
+
+	private async notificationStyleShow(interaction: Interaction) {
+		const user = await this.container.prisma.user.findUnique({ where: { id: interaction.user.id } });
+
+		await this.reply(
+			interaction,
+			createInfoContainer(...this.describeNotificationStyle(user?.notificationStyle ?? null, 'is')),
+		);
+	}
+
+	private describeNotificationStyle(notificationStyle: NotificationStyle | null, verb: string) {
+		if (!notificationStyle) {
+			return [
+				`Your notification style ${verb} ${bold(FollowServerStyleLabel)}.`,
+				'-# Your notifications contain what each server allows.',
+			];
+		}
+
+		const { label, description } = NotificationStyles[notificationStyle];
+
+		return [
+			`Your notification style ${verb} ${bold(label)}.`,
+			italic(description),
+			'-# This applies in every server. A server that allows less still decides, you never receive more than it allows.',
+		];
 	}
 }

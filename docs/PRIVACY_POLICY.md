@@ -81,15 +81,15 @@ We use your email address and the code only to handle the request.
 
 When a message matches your pattern, Highlight sends you a direct message. What it contains depends on the notification style:
 
-| Style                            | Contents                                                      |
-| -------------------------------- | ------------------------------------------------------------- |
-| Link only                        | A link to the message and the pattern that matched            |
-| Message                          | The above, plus the text of the matching message              |
-| Message and author (the default) | The above, plus the author's name                             |
-| Message and context              | The matching message and up to five messages posted before it |
-| Message, context and authors     | The above, plus the authors' names                            |
+| Style                                      | Contents                                                      |
+| ------------------------------------------ | ------------------------------------------------------------- |
+| Link only                                  | A link to the message and the pattern that matched            |
+| Message                                    | The above, plus the text of the matching message              |
+| Message and author                         | The above, plus the author's name                             |
+| Message and context                        | The matching message and up to five messages posted before it |
+| Message, context and authors (the default) | The above, plus the authors' names                            |
 
-Server administrators choose the style for their server. Earlier messages are only included if they turn that on. You can choose a stricter style for yourself, which applies in every server, but never a more revealing one than the server allows.
+Server administrators choose the style for their server. Unless they choose another one, notifications include earlier messages and authors' names. You can choose a stricter style for yourself, which applies in every server, but never a more revealing one than the server allows.
 
 Who receives a notification: only a member of the same server who set the matching pattern and who, at the moment of sending, can view the channel the message was posted in. For a private thread they must also be able to read that thread. Earlier messages are only included if they can read the channel's message history. Notifications are not sent to anyone else, and the message's author is not told who was notified.
 

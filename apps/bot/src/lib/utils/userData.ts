@@ -36,6 +36,8 @@ export async function createUserDataArchive(userId: string) {
 					optedOutAt: data.user.optedOutAt?.toISOString(),
 					gracePeriodInSeconds: data.user.gracePeriod,
 					adultChannelHighlights: data.user.adultChannelHighlights,
+					// `null` means the server's style is followed
+					notificationStyle: data.user.notificationStyle,
 					directMessageFailedAttempts: data.user.directMessageFailedAttempts,
 					directMessageCooldownExpiresAt: data.user.directMessageCooldownExpiresAt,
 				}

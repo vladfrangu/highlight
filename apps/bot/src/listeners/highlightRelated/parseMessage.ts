@@ -17,7 +17,7 @@ import {
 	time,
 } from 'discord.js';
 import { HighlightIgnoreCustomIdActions, HighlightIgnoreIdFactory } from '#customIds/highlight-ignore';
-import { GuildNotificationStyle, type Guild as GuildSetting } from '#generated/prisma/client';
+import type { Guild as GuildSetting, NotificationStyle } from '#generated/prisma/client';
 import { fetchMembersForHighlight } from '#generated/prisma/sql';
 import { WorkerType, type ParsedHighlightData } from '#types/WorkerTypes';
 import {
@@ -30,6 +30,7 @@ import {
 	truncate,
 } from '#utils/components';
 import type { EnsureArray } from '#utils/misc';
+import { fromDatabaseNotificationStyle, resolveNotificationContents } from '#utils/notificationStyles';
 import { excludeMessagesFromOptedOutAuthors, fetchOptedOutUserIds } from '#utils/optOut';
 import { canMemberReadPrivateThread } from '#utils/privateThreadAccess';
 import { UnknownUserTag, getUserTag } from '#utils/userTags';
@@ -39,8 +40,9 @@ const HistorySnippetMaxLength = 300;
 const HighlightedContentMaxLength = 1_500;
 
 interface HistoryEntry {
+	authorTag: string;
+	createdAt: Date;
 	snippet: string;
-	title: string;
 	url: string;
 }
 
@@ -57,6 +59,7 @@ type DBReturn = {
 	globally_ignored_users: string[] | null;
 	grace_period: number | null;
 	last_active_at: Date | null;
+	notification_style: NotificationStyle | null;
 	opted_out: boolean;
 	server_ignored_channels: string[] | null;
 	server_ignored_users: string[] | null;
@@ -73,15 +76,6 @@ export const MessageDescription = {
 	Component: italic('Message has components'),
 	Unknown: italic('Message has something unknown'),
 };
-
-const stylesWithUserInfo: GuildNotificationStyle[] = [
-	GuildNotificationStyle.WithContextAndAuthor,
-	GuildNotificationStyle.WithoutContextButWithAuthor,
-];
-
-function highlightShouldGetUserInfo(guildSettings: GuildSetting) {
-	return stylesWithUserInfo.includes(guildSettings.notificationStyle);
-}
 
 @ApplyOptions<Listener.Options>({ event: Events.MessageCreate })
 export class HighlightParser extends Listener<typeof Events.MessageCreate> {
@@ -188,11 +182,8 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 	}
 
 	private async fetchHistory(message: Message<true>, guildSettings: GuildSetting) {
-		// Step 3.2.1: If the guild opted out from getting context, then we don't need to fetch the history
-		if (
-			guildSettings.notificationStyle === GuildNotificationStyle.WithoutContextButWithAuthor ||
-			guildSettings.notificationStyle === GuildNotificationStyle.WithoutContextOrAuthor
-		) {
+		// Step 3.2.1: If the guild's style has no context, no recipient can get any, so we don't need to fetch the history
+		if (!resolveNotificationContents(guildSettings.notificationStyle).context) {
 			return [];
 		}
 
@@ -209,15 +200,10 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 		// Step 3.2.4: Messages from users who opted out must never end up in someone else's notification
 		const allowedMessages = await excludeMessagesFromOptedOutAuthors(messages.values());
 
-		return allowedMessages.map((fetchedMessage) => this.resolveHistoryEntry(fetchedMessage, guildSettings));
+		return allowedMessages.map((fetchedMessage) => this.resolveHistoryEntry(fetchedMessage));
 	}
 
-	private resolveHistoryEntry(message: Message, guildSettings: GuildSetting): HistoryEntry {
-		const tag =
-			guildSettings.notificationStyle === GuildNotificationStyle.WithContextButNoAuthor
-				? UnknownUserTag
-				: getUserTag(message.author);
-
+	private resolveHistoryEntry(message: Message): HistoryEntry {
 		let snippet = '';
 
 		if (message.content.length === 0) {
@@ -239,8 +225,10 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			snippet = message.content;
 		}
 
+		// Whether the author is shown depends on the recipient, so that is decided when the notification is built
 		return {
-			title: `${time(message.createdAt, TimestampStyles.LongDateShortTime)} ${tag}`,
+			authorTag: getUserTag(message.author),
+			createdAt: message.createdAt,
 			snippet,
 			url: message.url,
 		};
@@ -265,6 +253,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				globally_ignored_users: globallyIgnoredUsers,
 				grace_period: member.grace_period,
 				last_active_at: member.last_active_at,
+				notification_style: fromDatabaseNotificationStyle(member.notification_style),
 				opted_out: member.opted_out,
 				server_ignored_channels: serverIgnoredChannels,
 				server_ignored_users: serverIgnoredUsers,
@@ -414,26 +403,30 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			return;
 		}
 
-		// Step 6. Build the notification based on the guild's style
-		const messageAuthorTag = highlightShouldGetUserInfo(guildSettings)
-			? getUserTag(messageThatTriggered.author)
-			: UnknownUserTag;
+		// Step 6. Build the notification from the stricter of the guild's and the member's style
+		const contents = resolveNotificationContents(
+			guildSettings.notificationStyle,
+			databaseMember.notification_style,
+		);
+		const messageAuthorTag = contents.author ? getUserTag(messageThatTriggered.author) : UnknownUserTag;
+		const jumpButton = createJumpButton(messageThatTriggered.url, 'Jump to message');
 
 		const summary = [
 			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
 			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${createInlineCode(
 				truncate(highlightResult.trigger, 500),
 			)}`,
-			`- ${bold('Author')}: ${messageAuthorTag}`,
+			// Link only leaves the author out entirely
+			...(contents.linkOnly ? [] : [`- ${bold('Author')}: ${messageAuthorTag}`]),
 			`- ${bold('Channel')}: ${messageThatTriggered.channel.toString()}`,
 		];
 
 		const container = createInfoContainer();
 
-		// Step 6.1: The summary gets the author's avatar next to it when the guild allows showing the author
-		if (messageAuthorTag === UnknownUserTag) {
-			container.addTextDisplayComponents(createText(...summary));
-		} else {
+		// Step 6.1: The summary gets the author's avatar next to it when the author can be shown
+		if (contents.linkOnly) {
+			container.addSectionComponents(createSection(jumpButton, ...summary));
+		} else if (contents.author) {
 			container.addSectionComponents(
 				createSection(
 					new ThumbnailBuilder()
@@ -442,10 +435,13 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 					...summary,
 				),
 			);
+		} else {
+			container.addTextDisplayComponents(createText(...summary));
 		}
 
-		// Step 6.2. Regardless of the guild style that is set, if the member that got highlighted cannot read the channel history, then they won't get extra context
+		// Step 6.2. Regardless of the style, if the member that got highlighted cannot read the channel history, then they won't get extra context
 		if (
+			contents.context &&
 			channelHistory.length &&
 			messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)
 		) {
@@ -453,7 +449,9 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
 				.addTextDisplayComponents(createText('### 💬 Context'));
 
-			for (const { title, snippet, url } of channelHistory) {
+			for (const { authorTag, createdAt, snippet, url } of channelHistory) {
+				const title = `${time(createdAt, TimestampStyles.LongDateShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
+
 				container
 					.addSeparatorComponents(createSeparator())
 					.addSectionComponents(createSection(createJumpButton(url), `-# ${title}`, snippet));
@@ -461,17 +459,20 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 		}
 
 		// Step 6.3: Add the highlighted message, set apart from the history with a larger gap and a jump button
-		container
-			.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
-			.addSectionComponents(
-				createSection(
-					createJumpButton(messageThatTriggered.url, 'Jump to message'),
-					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.LongDateShortTime)} ${messageAuthorTag}`,
-					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
-				),
-			);
+		if (!contents.linkOnly) {
+			container
+				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
+				.addSectionComponents(
+					createSection(
+						jumpButton,
+						`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.LongDateShortTime)} ${messageAuthorTag}`,
+						truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
+					),
+				);
+		}
 
-		// Step 6.4: Offer one-way ignore shortcuts. The user ones are left out when the guild hides the author
+		// Step 6.4: Offer one-way ignore shortcuts. The user ones are left out when the author is hidden
+		// Custom IDs reach the recipient, so the author's ID is only put in the buttons that ignore the author
 		const ignoreButton = (action: HighlightIgnoreCustomIdActions, label: string, emoji: string) =>
 			new ButtonBuilder()
 				.setStyle(ButtonStyle.Secondary)
@@ -482,7 +483,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 						action,
 						guildId: messageThatTriggered.guildId,
 						channelId: messageThatTriggered.channelId,
-						userId: messageThatTriggered.author.id,
+						userId: action === HighlightIgnoreCustomIdActions.Channel ? '' : messageThatTriggered.author.id,
 					}).unwrap(),
 				);
 
@@ -490,7 +491,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			ignoreButton(HighlightIgnoreCustomIdActions.Channel, 'Ignore channel', '🔇'),
 		);
 
-		if (messageAuthorTag !== UnknownUserTag) {
+		if (contents.author) {
 			ignoreRow.addComponents(
 				ignoreButton(HighlightIgnoreCustomIdActions.User, 'Ignore user here', '🙈'),
 				ignoreButton(HighlightIgnoreCustomIdActions.UserGlobally, 'Ignore user globally', '🌐'),
@@ -572,6 +573,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			globally_ignored_users: [],
 			grace_period: null,
 			last_active_at: null,
+			notification_style: null,
 			opted_out: false,
 			server_ignored_channels: [],
 			server_ignored_users: [],

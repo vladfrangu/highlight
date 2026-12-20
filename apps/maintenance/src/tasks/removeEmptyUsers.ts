@@ -13,6 +13,7 @@ export const removeEmptyUsers: MaintenanceTask = {
 				optedOut: false,
 				gracePeriod: null,
 				adultChannelHighlights: false,
+				notificationStyle: null,
 				directMessageFailedAttempts: 0,
 				directMessageCooldownExpiresAt: null,
 				members: { none: {} },

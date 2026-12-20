@@ -20,6 +20,7 @@ describe('removeEmptyUsers', () => {
 	test.each([
 		['a grace period', { gracePeriod: 60 }],
 		['adult channel highlights enabled', { adultChannelHighlights: true }],
+		['a notification style', { notificationStyle: 'LinkOnly' as const }],
 		['failed direct message attempts', { directMessageFailedAttempts: 1 }],
 		['a direct message cooldown', { directMessageCooldownExpiresAt: now }],
 	])('GIVEN a user with %s THEN keeps the row', async (_, settings) => {
