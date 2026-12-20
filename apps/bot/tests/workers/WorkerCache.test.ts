@@ -313,5 +313,29 @@ describe('WorkerCache', () => {
 			expect(resultItem2.trigger).toBe('\\s+');
 			expect(resultItem2.parsedContent).toBe(`unrelated__ __test__ __test__ __test`);
 		});
+
+		test.each([
+			['vlad vladdy vlad vladdy etc', '**vlad vladd**y **vlad vladd**y etc'],
+			['hey vlad, how are you', 'hey **vlad,** how are you'],
+			['v.l.a.d!!! vlad', '**v.l.a.d!!! vlad**'],
+		])(
+			'given "%s" and a pattern with adjacent or whitespace-padded matches, it should keep the markdown valid',
+			(content, expected) => {
+				cache.updateGuild(
+					String(GuildIds.RegExpGuild),
+					new Map([['v+\\W*l+\\W*a+\\W*d+\\W*', new Set([testSubjectUserId])]]),
+				);
+
+				const result = cache.parse(
+					WorkerType.RegularExpression,
+					String(GuildIds.RegExpGuild),
+					testSubjectTriggerUserId,
+					content,
+				);
+
+				expect(result.results).toHaveLength(1);
+				expect(result.results[0].parsedContent).toBe(expected);
+			},
+		);
 	});
 });
