@@ -18,8 +18,8 @@ const client = new HighlightClient({
 	presence: {
 		activities: [
 			{
-				name: 'messages fly by!',
-				type: ActivityType.Watching,
+				name: 'v2 is live! - Watching messages fly by!',
+				type: ActivityType.Custom,
 			},
 		],
 	},
