@@ -1,6 +1,6 @@
 import { container } from '@sapphire/framework';
-import { ChannelType, Collection, RESTJSONErrorCodes } from 'discord.js';
-import { GuildNotificationStyle } from '#generated/prisma/client';
+import { ChannelType, Collection, PermissionFlagsBits, RESTJSONErrorCodes } from 'discord.js';
+import { NotificationStyle } from '#generated/prisma/client';
 import { createFakeThread } from '#test/threads';
 import { WorkerType } from '#types/WorkerTypes';
 import { HighlightParser } from '../../src/listeners/highlightRelated/parseMessage.js';
@@ -50,9 +50,14 @@ function createHistoryMessage(id: string, authorId: string) {
 
 function createMessage(
 	authorId: string,
-	{ history = [], send = vi.fn(), channel }: { channel?: any; history?: any[]; send?: any } = {},
+	{
+		history = [],
+		send = vi.fn(),
+		channel,
+		deniedPermissions = 0n,
+	}: { channel?: any; deniedPermissions?: bigint; history?: any[]; send?: any } = {},
 ) {
-	const permissions = { has: () => true };
+	const permissions = { has: (permission: bigint) => (permission & deniedPermissions) === 0n };
 
 	return {
 		id: '999',
@@ -87,7 +92,7 @@ function createMessage(
 	};
 }
 
-async function fetchHistory(notificationStyle: GuildNotificationStyle, authorIds: string[]) {
+async function fetchHistory(notificationStyle: NotificationStyle, authorIds: string[]) {
 	const history = authorIds.map((authorId, index) => createHistoryMessage(String(index + 1), authorId));
 
 	return (await listener.fetchHistory(createMessage('20', { history }), { notificationStyle })) as {
@@ -100,7 +105,7 @@ async function failToSend(error: unknown) {
 
 	await listener.handleHighlight(
 		message,
-		{ notificationStyle: GuildNotificationStyle.WithContextAndAuthor },
+		{ notificationStyle: NotificationStyle.WithContextAndAuthor },
 		[],
 		{ memberId, trigger, parsedContent: `someone said ${trigger}` },
 		new Map(),
@@ -108,7 +113,7 @@ async function failToSend(error: unknown) {
 	);
 }
 
-async function highlightIn(thread: ReturnType<typeof createFakeThread>, notificationStyle: GuildNotificationStyle) {
+async function highlightIn(thread: ReturnType<typeof createFakeThread>, notificationStyle: NotificationStyle) {
 	const send = vi.fn();
 
 	await listener.handleHighlight(
@@ -145,18 +150,16 @@ beforeEach(() => {
 });
 
 describe('notification context', () => {
-	const stylesWithContext = [
-		GuildNotificationStyle.WithContextAndAuthor,
-		GuildNotificationStyle.WithContextButNoAuthor,
-	];
+	const stylesWithContext = [NotificationStyle.WithContextAndAuthor, NotificationStyle.WithContextButNoAuthor];
 	const stylesWithoutContext = [
-		GuildNotificationStyle.WithoutContextButWithAuthor,
-		GuildNotificationStyle.WithoutContextOrAuthor,
+		NotificationStyle.WithoutContextButWithAuthor,
+		NotificationStyle.WithoutContextOrAuthor,
+		NotificationStyle.LinkOnly,
 	];
 
 	it('should cover every notification style', () => {
 		expect(new Set([...stylesWithContext, ...stylesWithoutContext])).toEqual(
-			new Set(Object.values(GuildNotificationStyle)),
+			new Set(Object.values(NotificationStyle)),
 		);
 	});
 
@@ -204,6 +207,115 @@ describe('notification context', () => {
 	});
 });
 
+describe('notification contents', () => {
+	const authorId = '424242';
+	const authorTag = `User ${authorId}`;
+	const contextAuthorTag = 'User 31';
+	const parsedContent = `someone said ${trigger}`;
+	const jumpUrl = `https://discord.com/channels/${guildId}/${channelId}/999`;
+
+	async function notify(
+		serverStyle: NotificationStyle,
+		userStyle: NotificationStyle | null,
+		options: { deniedPermissions?: bigint } = {},
+	) {
+		const send = vi.fn();
+		const message = createMessage(authorId, { send, ...options });
+		const history = [listener.resolveHistoryEntry(createHistoryMessage('1', '31'))];
+
+		await listener.handleHighlight(
+			message,
+			{ notificationStyle: serverStyle },
+			history,
+			{ memberId, trigger, parsedContent },
+			new Map([
+				[
+					memberId,
+					{ ...listener.getMemberWithUserFromDatabase(new Map(), memberId), notification_style: userStyle },
+				],
+			]),
+			WorkerType.Word,
+		);
+
+		expect(send).toHaveBeenCalledTimes(1);
+
+		return JSON.stringify(send.mock.calls[0][0]);
+	}
+
+	it('should send the message, its author and the context when both allow it', async () => {
+		const sent = await notify(NotificationStyle.WithContextAndAuthor, null);
+
+		expect(sent).toContain(parsedContent);
+		expect(sent).toContain(authorTag);
+		expect(sent).toContain('content from 31');
+		expect(sent).toContain(contextAuthorTag);
+	});
+
+	it('should send the message and its author without context when the server turned context off', async () => {
+		const sent = await notify(NotificationStyle.WithoutContextButWithAuthor, null);
+
+		expect(sent).toContain(parsedContent);
+		expect(sent).toContain(authorTag);
+		expect(sent).not.toContain('content from 31');
+	});
+
+	it('should not send context the server does not allow, whatever the user picked', async () => {
+		const sent = await notify(
+			NotificationStyle.WithoutContextButWithAuthor,
+			NotificationStyle.WithContextAndAuthor,
+		);
+
+		expect(sent).toContain(parsedContent);
+		expect(sent).not.toContain('content from 31');
+	});
+
+	it('should not send authors the server does not allow, whatever the user picked', async () => {
+		const sent = await notify(NotificationStyle.WithContextButNoAuthor, NotificationStyle.WithContextAndAuthor);
+
+		expect(sent).toContain('content from 31');
+		expect(sent).not.toContain(authorTag);
+		expect(sent).not.toContain(contextAuthorTag);
+		expect(sent).not.toContain(authorId);
+	});
+
+	it('should hide the authors of the message and the context when the user picked that', async () => {
+		const sent = await notify(NotificationStyle.WithContextAndAuthor, NotificationStyle.WithContextButNoAuthor);
+
+		expect(sent).toContain(parsedContent);
+		expect(sent).toContain('content from 31');
+		expect(sent).not.toContain(authorTag);
+		expect(sent).not.toContain(contextAuthorTag);
+		expect(sent).not.toContain(authorId);
+	});
+
+	it('should not send context to a member who cannot read the message history', async () => {
+		const sent = await notify(NotificationStyle.WithContextAndAuthor, null, {
+			deniedPermissions: PermissionFlagsBits.ReadMessageHistory,
+		});
+
+		expect(sent).toContain(parsedContent);
+		expect(sent).not.toContain('content from 31');
+	});
+
+	it.each([
+		['the user', NotificationStyle.WithContextAndAuthor, NotificationStyle.LinkOnly],
+		['the server', NotificationStyle.LinkOnly, NotificationStyle.WithContextAndAuthor],
+		['the server, for a user who follows it', NotificationStyle.LinkOnly, null],
+	])('should only send the trigger, the channel and the link when %s picked link only', async (_, server, user) => {
+		const sent = await notify(server, user);
+
+		expect(sent).toContain(trigger);
+		expect(sent).toContain(`<#${channelId}>`);
+		expect(sent).toContain(jumpUrl);
+		expect(sent).not.toContain(parsedContent);
+		expect(sent).not.toContain('content from 31');
+		expect(sent).not.toContain(authorTag);
+		expect(sent).not.toContain(contextAuthorTag);
+		expect(sent).not.toContain(authorId);
+		expect(sent).not.toContain('Author');
+	});
+});
+
 describe('triggering message', () => {
 	it('should not be parsed when its author opted out', async () => {
 		optedOutUserIds.add('20');
@@ -242,7 +354,7 @@ describe('failed direct message logs', () => {
 });
 
 describe('private thread notifications', () => {
-	describe.each(Object.values(GuildNotificationStyle))('with style %s', (style) => {
+	describe.each(Object.values(NotificationStyle))('with style %s', (style) => {
 		it('should notify a thread member', async () => {
 			const send = await highlightIn(createFakeThread({ memberIds: [memberId] }), style);
 
@@ -270,7 +382,7 @@ describe('private thread notifications', () => {
 
 	it('should keep notifying in public threads without a member lookup', async () => {
 		const thread = createFakeThread({ type: ChannelType.PublicThread });
-		const send = await highlightIn(thread, GuildNotificationStyle.WithContextAndAuthor);
+		const send = await highlightIn(thread, NotificationStyle.WithContextAndAuthor);
 
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(thread.members.fetch).not.toHaveBeenCalled();

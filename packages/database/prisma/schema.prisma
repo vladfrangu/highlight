@@ -25,6 +25,13 @@ model User {
   /// /highlight adult-channel-highlights enable/disable
   adultChannelHighlights Boolean @default(false) @map("adult_channel_highlights")
 
+  /// Applies in every server and can only reduce what the server's style allows
+  ///
+  /// `null` means follow the server
+  ///
+  /// /highlight notification-style set/show
+  notificationStyle NotificationStyle? @map("notification_style")
+
   /// Support globally ignoring users
   ///
   /// /globally-ignored-users add/remove/list/clear [user_id]
@@ -58,8 +65,8 @@ model GlobalIgnoredUser {
 
 model Guild {
   guildId                       String                  @id @map("guild_id") @db.Text
-  /// Keep default in sync with apps/bot/src/listeners/highlightRelated/parseMessage.ts
-  notificationStyle             GuildNotificationStyle  @default(WithContextAndAuthor) @map("notification_style")
+  /// The stricter of this and the user's own style applies
+  notificationStyle             NotificationStyle       @default(WithContextAndAuthor) @map("notification_style")
   // Make this customizable per server, incentivize paid for more than 3
   channelWithBotParsingsAllowed Int                     @default(3) @map("channel_with_bot_parsings_allowed")
   /// All channels that have bot parsing enabled for this guild
@@ -85,8 +92,9 @@ model ChannelWithBotParsing {
 }
 
 /// Privacy levels in DMs. All will still get a message link to the original message, but this will
-/// hopefully prevent certain abuse vectors by leaving it at the guild's choice how the embed should look
-enum GuildNotificationStyle {
+/// hopefully prevent certain abuse vectors by leaving it at the guild's choice how the notification should look.
+/// Users can pick one too, the stricter of the two applies
+enum NotificationStyle {
   /// User#0000/@User highlighted you in #channel (+ optional message history is possible with who wrote the messages)
   WithContextAndAuthor        @map("WITH_CONTEXT_AND_AUTHOR")
   /// A user highlighted you in #channel (+ optional message history but no author data)
@@ -95,6 +103,8 @@ enum GuildNotificationStyle {
   WithoutContextButWithAuthor @map("WITHOUT_CONTEXT_BUT_WITH_AUTHOR")
   /// A user highlighted you in #channel (without message history and author data)
   WithoutContextOrAuthor      @map("WITHOUT_CONTEXT_OR_AUTHOR")
+  /// What matched, the channel and the message link, without the message or its author
+  LinkOnly                    @map("LINK_ONLY")
 }
 
 model Member {

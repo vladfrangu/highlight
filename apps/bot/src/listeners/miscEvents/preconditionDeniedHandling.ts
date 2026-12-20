@@ -8,6 +8,7 @@ import type {
 	ContextMenuCommandDeniedPayload,
 	MessageCommandDeniedPayload,
 } from '@sapphire/framework';
+import { SubcommandPluginEvents, type ChatInputSubcommandDeniedPayload } from '@sapphire/plugin-subcommands';
 import type { BaseMessageOptions, InteractionReplyOptions, MessageCreateOptions } from 'discord.js';
 import { ComponentsV2Flags, resolveReplyFlags, createErrorContainer } from '#utils/components';
 
@@ -32,6 +33,18 @@ export class ChatInputCommandDenied extends Listener<typeof Events.ChatInputComm
 
 			return interaction.reply({ ...options, flags: resolveReplyFlags(interaction) });
 		});
+	}
+}
+
+@ApplyOptions<Listener.Options>({
+	name: 'ChatInputSubcommandDenied',
+	event: SubcommandPluginEvents.ChatInputSubcommandDenied,
+})
+export class ChatInputSubcommandDenied extends Listener<typeof SubcommandPluginEvents.ChatInputSubcommandDenied> {
+	public override async run(error: UserError, { interaction }: ChatInputSubcommandDeniedPayload) {
+		await makeAndSendDeniedMessage<InteractionReplyOptions>(error, async (options) =>
+			interaction.reply({ ...options, flags: resolveReplyFlags(interaction) }),
+		);
 	}
 }
 

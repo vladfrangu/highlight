@@ -96,6 +96,7 @@ export async function deleteUserData(userId: string) {
 					data: {
 						gracePeriod: null,
 						adultChannelHighlights: false,
+						notificationStyle: null,
 						directMessageFailedAttempts: 0,
 						directMessageCooldownExpiresAt: null,
 					},

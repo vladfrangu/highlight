@@ -6,6 +6,7 @@ SELECT
 	users.opted_out,
 	users.grace_period,
 	users.adult_channel_highlights,
+	users.notification_style,
 	users.direct_message_failed_attempts,
 	users.direct_message_cooldown_expires_at,
 	array_agg(guild_ignored_channels.ignored_channel_id) as server_ignored_channels,
