@@ -85,9 +85,9 @@ export function withDeprecationWarningForMessageCommands<TOptions extends ReplyO
 	}
 
 	// Messages cannot be ephemeral, and must always be flagged as Components v2
-	const flags =
-		(MessageFlagsBitField.resolve((options.flags ?? 0) as MessageFlagsResolvable) & ~MessageFlags.Ephemeral) |
-		MessageFlags.IsComponentsV2;
+	const flags = new MessageFlagsBitField((options.flags ?? 0) as MessageFlagsResolvable)
+		.remove(MessageFlags.Ephemeral)
+		.add(MessageFlags.IsComponentsV2).bitfield;
 
 	return { ...options, components, flags };
 }
