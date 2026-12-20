@@ -64,7 +64,7 @@
 		"@types/node": "^24.19.1",
 		"@vitest/coverage-v8": "^5.1.2",
 		"concurrently": "^10.0.6",
-		"eslint": "^10.11.0",
+		"eslint": "^10.17.0",
 		"eslint-config-neon": "0.5.4",
 		"eslint-plugin-perfectionist": "^5.12.1",
 		"oxfmt": "0.71.0",
