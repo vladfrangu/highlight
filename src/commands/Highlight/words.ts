@@ -1,4 +1,5 @@
 import { ApplyOptions } from '@sapphire/decorators';
+import { CommandOptionsRunTypeEnum } from '@sapphire/framework';
 import type { Args } from '@sapphire/framework';
 import type { Subcommand } from '@sapphire/plugin-subcommands';
 import { InteractionContextType, bold, inlineCode, italic, quote } from 'discord.js';
@@ -51,7 +52,8 @@ const CaseSensitiveFlag = 'case-sensitive';
 		'',
 		italic(`Need wildcards or anything fancier? Use ${inlineCode('/regular-expressions')} instead.`),
 	].join('\n'),
-	preconditions: ['GuildOnly', 'UserNotOptedOut'],
+	runIn: CommandOptionsRunTypeEnum.GuildAny,
+	preconditions: ['UserNotOptedOut'],
 	aliases: ['word', 'w'],
 	flags: [CaseSensitiveFlag],
 })

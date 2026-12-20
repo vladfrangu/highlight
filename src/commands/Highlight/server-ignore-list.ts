@@ -1,5 +1,5 @@
 import { ApplyOptions } from '@sapphire/decorators';
-import { Args, Resolvers } from '@sapphire/framework';
+import { Args, CommandOptionsRunTypeEnum, Resolvers } from '@sapphire/framework';
 import { Subcommand, type SubcommandMappingArray } from '@sapphire/plugin-subcommands';
 import {
 	ActionRowBuilder,
@@ -87,7 +87,8 @@ const allowedChannelTypes = [
 			inlineCode(`${HelpDetailedDescriptionReplacers.UserMention} server-ignore-list clear`),
 		)}`,
 	].join('\n'),
-	preconditions: ['GuildOnly', 'UserNotOptedOut'],
+	runIn: CommandOptionsRunTypeEnum.GuildAny,
+	preconditions: ['UserNotOptedOut'],
 	aliases: ['block', 'block-list', 'block_list', 'server_ignore_list'],
 	generateDashLessAliases: true,
 	generateUnderscoreLessAliases: true,

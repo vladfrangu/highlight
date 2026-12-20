@@ -1,4 +1,5 @@
 import { ApplyOptions } from '@sapphire/decorators';
+import { CommandOptionsRunTypeEnum } from '@sapphire/framework';
 import type { Args } from '@sapphire/framework';
 import type { Subcommand } from '@sapphire/plugin-subcommands';
 import { InteractionContextType, bold, hyperlink, inlineCode, italic, quote } from 'discord.js';
@@ -57,7 +58,8 @@ const CaseSensitiveFlag = 'case-sensitive';
 		'',
 		italic(`If you like your DMs, don't add ${inlineCode('.*')} or anything similar...`),
 	].join('\n'),
-	preconditions: ['GuildOnly', 'UserNotOptedOut'],
+	runIn: CommandOptionsRunTypeEnum.GuildAny,
+	preconditions: ['UserNotOptedOut'],
 	aliases: ['regex', 'regexes', 'rr', 'regular-expression', 'regular_expressions', 'regular_expression'],
 	generateDashLessAliases: true,
 	generateUnderscoreLessAliases: true,
