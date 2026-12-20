@@ -518,7 +518,6 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 					`Failed to send highlight notification due to bot being blocked or user having disabled DMs, will prolong expiration date for cooldown`,
 					{
 						...logParams,
-						trigger: highlightResult.trigger,
 						directMessageFailedAttempts: databaseMember.direct_message_failed_attempts,
 					},
 				);
@@ -544,10 +543,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			} else {
 				this.container.logger.error(
 					`Failed to send highlight notification due to an unknown error`,
-					{
-						...logParams,
-						trigger: highlightResult.trigger,
-					},
+					logParams,
 					error,
 				);
 			}

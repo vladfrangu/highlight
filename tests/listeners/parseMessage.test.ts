@@ -91,6 +91,27 @@ async function fetchHistory(notificationStyle: GuildNotificationStyle, authorIds
 	}[];
 }
 
+async function failToSend(error: unknown) {
+	const message = createMessage('20', { send: vi.fn().mockRejectedValue(error) });
+
+	await listener.handleHighlight(
+		message,
+		{ notificationStyle: GuildNotificationStyle.WithContextAndAuthor },
+		[],
+		{ memberId, trigger, parsedContent: `someone said ${trigger}` },
+		new Map(),
+		WorkerType.Word,
+	);
+}
+
+function expectNoTrigger(call: unknown[]) {
+	const [, params] = call as [string, Record<string, unknown>];
+
+	expect(params).toMatchObject({ memberId, guildId, channelId });
+	expect(params).not.toHaveProperty('trigger');
+	expect(JSON.stringify(call)).not.toContain(trigger);
+}
+
 beforeAll(() => {
 	Object.assign(container, {
 		prisma: { user: { findMany, update, upsert } },
@@ -177,5 +198,26 @@ describe('triggering message', () => {
 		await listener.run(createMessage('20'));
 
 		expect(parseHighlight).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('failed direct message logs', () => {
+	it('should not log the trigger when the user cannot be messaged', async () => {
+		await failToSend({ code: RESTJSONErrorCodes.CannotSendMessagesToThisUser });
+
+		expect(logger.warn).toHaveBeenCalledTimes(1);
+		expect(logger.error).not.toHaveBeenCalled();
+		expectNoTrigger(logger.warn.mock.calls[0]);
+	});
+
+	it('should not log the trigger on an unknown error', async () => {
+		const error = new Error('boom');
+
+		await failToSend(error);
+
+		expect(logger.error).toHaveBeenCalledTimes(1);
+		expect(logger.warn).not.toHaveBeenCalled();
+		expectNoTrigger(logger.error.mock.calls[0]);
+		expect(logger.error.mock.calls[0][2]).toBe(error);
 	});
 });
