@@ -61,7 +61,7 @@
 	"devDependencies": {
 		"@sapphire/plugin-hmr": "^3.0.2",
 		"@sapphire/ts-config": "^6.0.0",
-		"@types/node": "^24.19.1",
+		"@types/node": "^24.19.5",
 		"@vitest/coverage-v8": "^5.1.2",
 		"concurrently": "^10.0.6",
 		"eslint": "^10.17.0",
