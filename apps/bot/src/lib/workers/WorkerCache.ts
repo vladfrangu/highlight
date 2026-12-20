@@ -107,10 +107,7 @@ export class WorkerCache {
 				continue;
 			}
 
-			const parsedContent = content.trim().replace(actualRegularExpression, (matchedValue) => {
-				if (matchedValue.trim().length > 0) return `**${escapeMarkdown(matchedValue)}**`;
-				return `__${escapeMarkdown(matchedValue)}__`;
-			});
+			const parsedContent = this.markMatches(content.trim(), actualRegularExpression);
 
 			for (const memberId of members) {
 				if (memberId === authorId || alreadyHighlighted.has(memberId)) {
@@ -129,6 +126,52 @@ export class WorkerCache {
 
 	protected setValidRegex(regex: string, valid: boolean) {
 		this.validRegularExpressions.set(regex, valid);
+	}
+
+	/**
+	 * Bolds every match in the content. Touching matches are merged and surrounding whitespace is kept outside
+	 * the markers, as `**a ****b**` and `**a **` do not render as bold on Discord
+	 */
+	private markMatches(content: string, regularExpression: re2) {
+		const ranges: [start: number, end: number][] = [];
+
+		content.replace(regularExpression, (matchedValue: string, ...rest: unknown[]) => {
+			// With named groups the last argument is the groups object, so find the offset by type
+			const start = rest.find((value): value is number => typeof value === 'number')!;
+			const previous = ranges.at(-1);
+
+			if (previous?.[1] === start) {
+				previous[1] = start + matchedValue.length;
+			} else if (matchedValue.length > 0) {
+				ranges.push([start, start + matchedValue.length]);
+			}
+
+			return matchedValue;
+		});
+
+		let result = '';
+		let lastEnd = 0;
+
+		for (const [start, end] of ranges) {
+			const matchedValue = content.slice(start, end);
+			const trimmed = matchedValue.trim();
+
+			result += content.slice(lastEnd, start);
+
+			if (trimmed.length > 0) {
+				const leadingLength = matchedValue.length - matchedValue.trimStart().length;
+
+				result += matchedValue.slice(0, leadingLength);
+				result += `**${escapeMarkdown(trimmed)}**`;
+				result += matchedValue.slice(leadingLength + trimmed.length);
+			} else {
+				result += `__${escapeMarkdown(matchedValue)}__`;
+			}
+
+			lastEnd = end;
+		}
+
+		return result + content.slice(lastEnd);
 	}
 
 	private getOrCacheRegularExpression(input: string) {
