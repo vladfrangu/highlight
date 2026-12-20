@@ -30,6 +30,7 @@ import {
 	truncate,
 } from '#utils/components';
 import type { EnsureArray } from '#utils/misc';
+import { excludeMessagesFromOptedOutAuthors, fetchOptedOutUserIds } from '#utils/optOut';
 import { UnknownUserTag, getUserTag } from '#utils/userTags';
 
 // Text displays share a 4000 character budget per message, so the context and the highlighted message are capped
@@ -107,11 +108,9 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 		}
 
 		// Step 2.3: check if author opted out
-		const data = await this.container.prisma.user.findFirst({
-			where: { id: message.author.id, optedOut: true },
-		});
+		const optedOutUserIds = await fetchOptedOutUserIds([message.author.id]);
 
-		if (data) {
+		if (optedOutUserIds.has(message.author.id)) {
 			return;
 		}
 
@@ -203,15 +202,13 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			return [];
 		}
 
-		// Step 3.2.3: Fetch the last 5 messages before the message that was sent and process them
+		// Step 3.2.3: Fetch the last 5 messages before the message that was sent
 		const messages = (await message.channel.messages.fetch({ limit: 5, before: message.id })).reverse();
-		const result: HistoryEntry[] = [];
 
-		for (const fetchedMessage of messages.values()) {
-			result.push(this.resolveHistoryEntry(fetchedMessage, guildSettings));
-		}
+		// Step 3.2.4: Messages from users who opted out must never end up in someone else's notification
+		const allowedMessages = await excludeMessagesFromOptedOutAuthors(messages.values());
 
-		return result;
+		return allowedMessages.map((fetchedMessage) => this.resolveHistoryEntry(fetchedMessage, guildSettings));
 	}
 
 	private resolveHistoryEntry(message: Message, guildSettings: GuildSetting): HistoryEntry {
