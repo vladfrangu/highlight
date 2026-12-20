@@ -45,7 +45,7 @@ export default defineConfig({
 		prettier,
 		withoutDroppedJsPlugins(prettierJsPlugins),
 	],
-	ignorePatterns: ['dist/**', 'coverage/**', 'src.old/**', 'src/lib/generated/**'],
+	ignorePatterns: ['dist/**', 'coverage/**', 'src/lib/generated/**'],
 	options: { typeAware: true, reportUnusedDisableDirectives: 'warn' },
 	jsPlugins: ['eslint-plugin-perfectionist'],
 	rules: {
@@ -55,6 +55,7 @@ export default defineConfig({
 		'perfectionist/sort-interfaces': ['error', sortOptions],
 		'typescript/consistent-type-definitions': ['error', 'interface'],
 		'typescript/dot-notation': 'off',
+		'typescript/no-deprecated': 'error',
 		'unicorn/prefer-export-from': 'error',
 	},
 });

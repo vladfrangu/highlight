@@ -1,10 +1,15 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Command } from '@sapphire/framework';
-import type { ButtonBuilder, Message } from 'discord.js';
-import { ActionRowBuilder, italic } from 'discord.js';
+import { type Message, ActionRowBuilder, italic, type ButtonBuilder } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { createInfoEmbed } from '#utils/embeds';
-import { SupportServerButton } from '#utils/misc';
+import {
+	resolveReplyFlags,
+	createColorlessContainer,
+	createSection,
+	createSeparator,
+	createText,
+} from '#utils/components';
+import { PrivacyPolicyButton, SupportServerButton, TermsOfServiceButton } from '#utils/misc';
 
 @ApplyOptions<Command.Options>({
 	description: 'Get a link to the support server for this application',
@@ -26,23 +31,26 @@ export class SupportCommand extends Command {
 		messageOrInteraction: Command.ChatInputCommandInteraction | Message,
 		isMessage: boolean,
 	) {
-		const embed = createInfoEmbed(
-			[
-				italic("It's dangerous to go alone if you are lost..."),
-				"We're here to help you if you need help using Highlight! Just click the button below to join the support server!",
-			].join('\n'),
-		);
+		const container = createColorlessContainer()
+			.addSectionComponents(
+				createSection(
+					SupportServerButton,
+					italic("It's dangerous to go alone if you are lost..."),
+					"We're here to help you if you need help using Highlight! Just click the button to join the support server!",
+				),
+			)
+			.addSeparatorComponents(createSeparator())
+			.addTextDisplayComponents(createText('-# Looking for the legal documents? Here they are:'))
+			.addActionRowComponents(
+				new ActionRowBuilder<ButtonBuilder>().addComponents(TermsOfServiceButton, PrivacyPolicyButton),
+			);
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
 				commandName: this.name,
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
-				options: {
-					embeds: [embed],
-					ephemeral: true,
-					components: [new ActionRowBuilder<ButtonBuilder>().setComponents(SupportServerButton)],
-				},
+				options: { components: [container], flags: resolveReplyFlags(messageOrInteraction) },
 			}),
 		);
 	}

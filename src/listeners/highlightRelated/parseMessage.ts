@@ -6,23 +6,47 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
-	EmbedBuilder,
 	Events,
 	PermissionFlagsBits,
 	RESTJSONErrorCodes,
+	SeparatorSpacingSize,
+	ThumbnailBuilder,
 	TimestampStyles,
 	bold,
-	escapeMarkdown,
-	hyperlink,
-	inlineCode,
 	italic,
 	time,
 } from 'discord.js';
+import { HighlightIgnoreCustomIdActions, HighlightIgnoreIdFactory } from '#customIds/highlight-ignore';
 import { GuildNotificationStyle, type Guild as GuildSetting } from '#generated/prisma/client';
 import { fetchMembersForHighlight } from '#generated/prisma/sql';
 import { WorkerType, type ParsedHighlightData } from '#types/WorkerTypes';
+import {
+	ComponentsV2Flags,
+	createInfoContainer,
+	createInlineCode,
+	createSection,
+	createSeparator,
+	createText,
+	truncate,
+} from '#utils/components';
 import type { EnsureArray } from '#utils/misc';
 import { UnknownUserTag, getUserTag } from '#utils/userTags';
+
+// Text displays share a 4000 character budget per message, so the context and the highlighted message are capped
+const HistorySnippetMaxLength = 300;
+const HighlightedContentMaxLength = 1_500;
+
+interface HistoryEntry {
+	snippet: string;
+	title: string;
+	url: string;
+}
+
+function createJumpButton(url: string, label?: string) {
+	const button = new ButtonBuilder().setEmoji('👀').setStyle(ButtonStyle.Link).setURL(url);
+
+	return label ? button.setLabel(label) : button;
+}
 
 type DBReturn = {
 	adult_channel_highlights: boolean;
@@ -181,47 +205,47 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 
 		// Step 3.2.3: Fetch the last 5 messages before the message that was sent and process them
 		const messages = (await message.channel.messages.fetch({ limit: 5, before: message.id })).reverse();
-		const result: [fieldTitle: string, fieldValue: string][] = [];
+		const result: HistoryEntry[] = [];
 
 		for (const fetchedMessage of messages.values()) {
-			result.push(this.resolveEmbedFieldContent(fetchedMessage, guildSettings));
+			result.push(this.resolveHistoryEntry(fetchedMessage, guildSettings));
 		}
 
 		return result;
 	}
 
-	private resolveEmbedFieldContent(
-		message: Message,
-		guildSettings: GuildSetting,
-	): [fieldTitle: string, fieldValue: string] {
+	private resolveHistoryEntry(message: Message, guildSettings: GuildSetting): HistoryEntry {
 		const tag =
 			guildSettings.notificationStyle === GuildNotificationStyle.WithContextButNoAuthor
 				? UnknownUserTag
 				: getUserTag(message.author);
 
-		const messageHyperlink = `${italic(`Click ${bold(hyperlink('here', message.url))} to view it.`)}`;
-		let shortSnippet = '';
+		let snippet = '';
 
 		if (message.content.length === 0) {
 			// Order: embeds, attachments, stickers, components, ???
 			if (message.embeds.length) {
-				shortSnippet = `${MessageDescription.Embed}\n${messageHyperlink}`;
+				snippet = MessageDescription.Embed;
 			} else if (message.attachments.size) {
-				shortSnippet = `${MessageDescription.Attachment}\n${messageHyperlink}`;
+				snippet = MessageDescription.Attachment;
 			} else if (message.stickers.size) {
-				shortSnippet = `${MessageDescription.Sticker}\n${messageHyperlink}`;
+				snippet = MessageDescription.Sticker;
 			} else if (message.components.length) {
-				shortSnippet = `${MessageDescription.Component}\n${messageHyperlink}`;
+				snippet = MessageDescription.Component;
 			} else {
-				shortSnippet = `${MessageDescription.Unknown}\n${messageHyperlink}`;
+				snippet = MessageDescription.Unknown;
 			}
-		} else if (message.content.length > 600) {
-			shortSnippet = `${italic("This message's content was too large.")}\n${messageHyperlink}`;
+		} else if (message.content.length > HistorySnippetMaxLength) {
+			snippet = italic("This message's content was too large.");
 		} else {
-			shortSnippet = message.content;
+			snippet = message.content;
 		}
 
-		return [`${time(message.createdAt, TimestampStyles.ShortDateTime)} ${tag}`, shortSnippet];
+		return {
+			title: `${time(message.createdAt, TimestampStyles.LongDateShortTime)} ${tag}`,
+			snippet,
+			url: message.url,
+		};
 	}
 
 	private async fetchAllMembersFromDatabase(guildId: string, channelId: string, members: Set<string>) {
@@ -258,7 +282,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 	private async handleHighlight(
 		messageThatTriggered: Message<true>,
 		guildSettings: GuildSetting,
-		channelHistory: [fieldTitle: string, fieldValue: string][],
+		channelHistory: HistoryEntry[],
 		highlightResult: ParsedHighlightData,
 		allHighlightedMembers: Map<string, MemberInfo>,
 		workerType: WorkerType,
@@ -386,62 +410,97 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			}
 		}
 
-		// Step 6. Create embed based on the guild's style
+		// Step 6. Build the notification based on the guild's style
 		const messageAuthorTag = highlightShouldGetUserInfo(guildSettings)
 			? getUserTag(messageThatTriggered.author)
 			: UnknownUserTag;
 
-		const embed = new EmbedBuilder()
-			.setColor(0x3669fa)
-			.setAuthor({
-				name: messageAuthorTag,
-				iconURL:
-					messageAuthorTag === UnknownUserTag
-						? undefined
-						: messageThatTriggered.author.displayAvatarURL({ size: 128 }),
-			})
-			.setTimestamp(messageThatTriggered.createdTimestamp)
-			.setFooter({ text: 'Highlighted' });
+		const summary = [
+			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
+			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${createInlineCode(
+				truncate(highlightResult.trigger, 500),
+			)}`,
+			`- ${bold('Author')}: ${messageAuthorTag}`,
+			`- ${bold('Channel')}: ${messageThatTriggered.channel.toString()}`,
+		];
 
-		// Step 6.1. Regardless of the guild style that is set, if the member that got highlighted cannot read the channel history, then they won't get extra context
-		if (messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)) {
-			for (const [name, value] of channelHistory) {
-				embed.addFields({ name, value });
+		const container = createInfoContainer();
+
+		// Step 6.1: The summary gets the author's avatar next to it when the guild allows showing the author
+		if (messageAuthorTag === UnknownUserTag) {
+			container.addTextDisplayComponents(createText(...summary));
+		} else {
+			container.addSectionComponents(
+				createSection(
+					new ThumbnailBuilder()
+						.setURL(messageThatTriggered.author.displayAvatarURL({ size: 128 }))
+						.setDescription(`${messageAuthorTag}'s avatar`),
+					...summary,
+				),
+			);
+		}
+
+		// Step 6.2. Regardless of the guild style that is set, if the member that got highlighted cannot read the channel history, then they won't get extra context
+		if (
+			channelHistory.length &&
+			messageThatTriggered.channel.permissionsFor(member, true).has(PermissionFlagsBits.ReadMessageHistory)
+		) {
+			container
+				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
+				.addTextDisplayComponents(createText('### 💬 Context'));
+
+			for (const { title, snippet, url } of channelHistory) {
+				container
+					.addSeparatorComponents(createSeparator())
+					.addSectionComponents(createSection(createJumpButton(url), `-# ${title}`, snippet));
 			}
 		}
 
-		// Step 6.2: Add the message content
-		embed.addFields({
-			name: `${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateTime)} ${messageAuthorTag}`,
-			value: highlightResult.parsedContent,
-		});
+		// Step 6.3: Add the highlighted message, set apart from the history with a larger gap and a jump button
+		container
+			.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
+			.addSectionComponents(
+				createSection(
+					createJumpButton(messageThatTriggered.url, 'Jump to message'),
+					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.LongDateShortTime)} ${messageAuthorTag}`,
+					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
+				),
+			);
 
-		// Step 6.3: Prepare message content
-		const content = [
-			'Your highlight',
-			workerType === WorkerType.Word ? 'word' : 'regular expression',
-			bold(inlineCode(escapeMarkdown(highlightResult.trigger))),
-			'was mentioned by',
-			bold(messageAuthorTag),
-
-			`in ${messageThatTriggered.channel.toString()}`,
-		].join(' ');
-
-		// Step 6.4: Prepare the action row with the button
-		const row = new ActionRowBuilder<ButtonBuilder>().setComponents(
+		// Step 6.4: Offer one-way ignore shortcuts. The user ones are left out when the guild hides the author
+		const ignoreButton = (action: HighlightIgnoreCustomIdActions, label: string, emoji: string) =>
 			new ButtonBuilder()
-				.setEmoji('👀')
-				.setLabel('Jump to message')
-				.setStyle(ButtonStyle.Link)
-				.setURL(messageThatTriggered.url),
+				.setStyle(ButtonStyle.Secondary)
+				.setLabel(label)
+				.setEmoji(emoji)
+				.setCustomId(
+					HighlightIgnoreIdFactory.encodeId({
+						action,
+						guildId: messageThatTriggered.guildId,
+						channelId: messageThatTriggered.channelId,
+						userId: messageThatTriggered.author.id,
+					}).unwrap(),
+				);
+
+		const ignoreRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+			ignoreButton(HighlightIgnoreCustomIdActions.Channel, 'Ignore channel', '🔇'),
 		);
+
+		if (messageAuthorTag !== UnknownUserTag) {
+			ignoreRow.addComponents(
+				ignoreButton(HighlightIgnoreCustomIdActions.User, 'Ignore user here', '🙈'),
+				ignoreButton(HighlightIgnoreCustomIdActions.UserGlobally, 'Ignore user globally', '🌐'),
+			);
+		}
+
+		container.addSeparatorComponents(createSeparator()).addActionRowComponents(ignoreRow);
 
 		// Step 7. Send the message
 		try {
 			await member.send({
-				embeds: [embed],
-				content,
-				components: [row],
+				components: [container],
+				flags: ComponentsV2Flags,
+				allowedMentions: { parse: [] },
 			});
 
 			// We could message the user, so we can reset the cooldown

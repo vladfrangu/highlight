@@ -6,7 +6,8 @@ import {
 	type HighlightResult,
 	type RemoveTriggerForUserCommand,
 } from '#types/WorkerTypes';
-import { RegularExpressionCaseSensitiveMatch, RegularExpressionWordMarker, tryRegex } from '#utils/misc';
+import { tryRegex } from '#utils/misc';
+import { decodePattern } from '#utils/patterns';
 import { sendToMainProcess } from '#workers/common';
 
 export type UserId = string;
@@ -147,27 +148,6 @@ export class WorkerCache {
 	}
 
 	private cleanupRegexString(input: string) {
-		const hadWordMarker = input.includes(RegularExpressionWordMarker);
-		const hadCaseSensitiveMatch = input.includes(RegularExpressionCaseSensitiveMatch);
-
-		let finalString = input;
-
-		if (hadCaseSensitiveMatch) {
-			finalString = finalString.replace(RegularExpressionCaseSensitiveMatch, '');
-		}
-
-		if (hadWordMarker) {
-			finalString = finalString.replace(RegularExpressionWordMarker, '');
-
-			if (finalString.startsWith('\\b')) {
-				finalString = finalString.slice(2);
-			}
-
-			if (finalString.endsWith('\\b')) {
-				finalString = finalString.slice(0, -2);
-			}
-		}
-
-		return finalString;
+		return decodePattern(input).value;
 	}
 }

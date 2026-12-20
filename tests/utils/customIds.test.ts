@@ -58,3 +58,26 @@ describe('custom id helper with default encoder/decoder', () => {
 		expect(decoded.isNone()).toBe(true);
 	});
 });
+
+describe('highlight ignore custom ids', async () => {
+	const { HighlightIgnoreCustomIdActions, HighlightIgnoreIdFactory } = await import('#customIds/highlight-ignore');
+
+	const data = {
+		action: HighlightIgnoreCustomIdActions.UserGlobally,
+		guildId: '1'.repeat(19),
+		channelId: '2'.repeat(19),
+		userId: '3'.repeat(19),
+	};
+
+	it('should round trip and stay within the custom id limit', () => {
+		const encoded = HighlightIgnoreIdFactory.encodeId(data).unwrap();
+
+		expect(encoded.length).toBeLessThanOrEqual(100);
+		expect(HighlightIgnoreIdFactory.decodeId(encoded).unwrap()).toEqual(data);
+	});
+
+	it('should reject malformed ids', () => {
+		expect(HighlightIgnoreIdFactory.decodeId('highlight.ignore:0:1').isNone()).toBe(true);
+		expect(HighlightIgnoreIdFactory.decodeId('other:0:1:2:3').isNone()).toBe(true);
+	});
+});

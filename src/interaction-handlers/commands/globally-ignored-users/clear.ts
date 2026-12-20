@@ -5,7 +5,7 @@ import {
 	GloballyIgnoredUsersClearCustomIdActions,
 	GloballyIgnoredUsersClearIdFactory,
 } from '#customIds/globally-ignored-users';
-import { createInfoEmbed } from '#utils/embeds';
+import { ComponentsV2Flags, resolveReplyFlags, createInfoContainer } from '#utils/components';
 
 @ApplyOptions<InteractionHandler.Options>({
 	name: 'globallyIgnoredUsersClear',
@@ -13,19 +13,10 @@ import { createInfoEmbed } from '#utils/embeds';
 })
 export class GloballyIgnoredUsersClearHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction, parsedData: InteractionHandler.ParseResult<this>) {
-		if (!interaction.inGuild()) {
-			await interaction.reply({
-				embeds: [createInfoEmbed('These buttons can only be used in a server')],
-				ephemeral: true,
-			});
-
-			return;
-		}
-
 		if (interaction.user.id !== parsedData.userId) {
 			await interaction.reply({
-				embeds: [createInfoEmbed("You cannot alter another user's ignore list")],
-				ephemeral: true,
+				components: [createInfoContainer("You cannot alter another user's ignore list")],
+				flags: resolveReplyFlags(interaction),
 			});
 
 			return;
@@ -38,8 +29,8 @@ export class GloballyIgnoredUsersClearHandler extends InteractionHandler {
 				});
 
 				await interaction.update({
-					embeds: [createInfoEmbed('Your global ignore list has been cleared 🧹')],
-					components: [],
+					components: [createInfoContainer('Your global ignore list has been cleared 🧹')],
+					flags: ComponentsV2Flags,
 				});
 
 				break;
@@ -47,8 +38,8 @@ export class GloballyIgnoredUsersClearHandler extends InteractionHandler {
 
 			case GloballyIgnoredUsersClearCustomIdActions.Reject: {
 				await interaction.update({
-					embeds: [createInfoEmbed('Your global ignore list has not been cleared')],
-					components: [],
+					components: [createInfoContainer('Your global ignore list has not been cleared')],
+					flags: ComponentsV2Flags,
 				});
 
 				break;

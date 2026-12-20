@@ -2,7 +2,7 @@ import { ApplyOptions } from '@sapphire/decorators';
 import { InteractionHandler, InteractionHandlerTypes } from '@sapphire/framework';
 import type { ButtonInteraction } from 'discord.js';
 import { ServerIgnoreListClearCustomIdActions, ServerIgnoreListClearIdFactory } from '#customIds/server-ignore-list';
-import { createInfoEmbed } from '#utils/embeds';
+import { ComponentsV2Flags, EphemeralComponentsV2Flags, createInfoContainer } from '#utils/components';
 
 @ApplyOptions<InteractionHandler.Options>({
 	name: 'serverIgnoreListClear',
@@ -12,8 +12,8 @@ export class ServerIgnoreListClearHandler extends InteractionHandler {
 	public override async run(interaction: ButtonInteraction, parsedData: InteractionHandler.ParseResult<this>) {
 		if (!interaction.inGuild()) {
 			await interaction.reply({
-				embeds: [createInfoEmbed('These buttons can only be used in a server')],
-				ephemeral: true,
+				components: [createInfoContainer('These buttons can only be used in a server')],
+				flags: EphemeralComponentsV2Flags,
 			});
 
 			return;
@@ -21,8 +21,8 @@ export class ServerIgnoreListClearHandler extends InteractionHandler {
 
 		if (interaction.user.id !== parsedData.userId) {
 			await interaction.reply({
-				embeds: [createInfoEmbed("You cannot alter another user's ignore list")],
-				ephemeral: true,
+				components: [createInfoContainer("You cannot alter another user's ignore list")],
+				flags: EphemeralComponentsV2Flags,
 			});
 
 			return;
@@ -39,8 +39,8 @@ export class ServerIgnoreListClearHandler extends InteractionHandler {
 				});
 
 				await interaction.update({
-					embeds: [createInfoEmbed('Your ignore list has been cleared 🧹')],
-					components: [],
+					components: [createInfoContainer('Your ignore list has been cleared 🧹')],
+					flags: ComponentsV2Flags,
 				});
 
 				break;
@@ -48,8 +48,8 @@ export class ServerIgnoreListClearHandler extends InteractionHandler {
 
 			case ServerIgnoreListClearCustomIdActions.Reject: {
 				await interaction.update({
-					embeds: [createInfoEmbed('Your ignore list has not been cleared')],
-					components: [],
+					components: [createInfoContainer('Your ignore list has not been cleared')],
+					flags: ComponentsV2Flags,
 				});
 
 				break;

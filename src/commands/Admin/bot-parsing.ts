@@ -4,6 +4,7 @@ import {
 	ActionRowBuilder,
 	ButtonBuilder,
 	ButtonStyle,
+	InteractionContextType,
 	ChannelType,
 	PermissionFlagsBits,
 	bold,
@@ -15,7 +16,13 @@ import {
 	type GuildTextBasedChannel,
 } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { createInfoEmbed } from '#utils/embeds';
+import {
+	EphemeralComponentsV2Flags,
+	createInfoContainer,
+	createSeparator,
+	createSubheading,
+	createText,
+} from '#utils/components';
 import { Emojis, SupportServerButton, pluralize, resolveUserIdFromMessageOrInteraction } from '#utils/misc';
 
 const allowedChannelTypes = [
@@ -98,24 +105,21 @@ export class BotParsingCommand extends Subcommand {
 					guildId: interaction.guildId,
 					receivedFromMessage: false,
 					options: {
-						embeds: [
-							createInfoEmbed(
-								`You have reached the maximum amount of channels that bots can trigger highlights for!\n\nConsider donating to the project to receive more channels! Join the support server if you have more questions, we'll gladly help you out with this!`,
-							),
-						],
-						ephemeral: true,
 						components: [
-							new ActionRowBuilder<ButtonBuilder>().setComponents(
-								new ButtonBuilder()
-									.setStyle(ButtonStyle.Link)
-									.setURL('https://github.com/sponsors/vladfrangu')
-									.setLabel('Donate')
-									.setEmoji({
-										name: '💙',
-									}),
-								SupportServerButton,
+							createInfoContainer(
+								`You have reached the maximum amount of channels that bots can trigger highlights for!\n\nConsider donating to the project to receive more channels! Join the support server if you have more questions, we'll gladly help you out with this!`,
+							).addActionRowComponents(
+								new ActionRowBuilder<ButtonBuilder>().setComponents(
+									new ButtonBuilder()
+										.setStyle(ButtonStyle.Link)
+										.setURL('https://github.com/sponsors/vladfrangu')
+										.setLabel('Donate')
+										.setEmoji({ name: '💙' }),
+									SupportServerButton,
+								),
 							),
 						],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -131,12 +135,12 @@ export class BotParsingCommand extends Subcommand {
 					guildId: interaction.guildId,
 					receivedFromMessage: false,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								`The channel you provided is already in the list of channels that bots can trigger highlights for!`,
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -157,14 +161,14 @@ export class BotParsingCommand extends Subcommand {
 				guildId: interaction.guildId,
 				receivedFromMessage: false,
 				options: {
-					embeds: [
-						createInfoEmbed(
+					components: [
+						createInfoContainer(
 							`The channel ${channel.name} (${channelMention(
 								channel.id,
 							)}) has been added to the list of channels that bots can trigger highlights for!`,
 						),
 					],
-					ephemeral: true,
+					flags: EphemeralComponentsV2Flags,
 				},
 			}),
 		);
@@ -185,12 +189,12 @@ export class BotParsingCommand extends Subcommand {
 					guildId: interaction.guildId,
 					receivedFromMessage: false,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								`The channel you provided is not in the list of channels that bots can trigger highlights for!`,
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -205,14 +209,14 @@ export class BotParsingCommand extends Subcommand {
 				guildId: interaction.guildId,
 				receivedFromMessage: false,
 				options: {
-					embeds: [
-						createInfoEmbed(
+					components: [
+						createInfoContainer(
 							`The channel ${channel.name} (${channelMention(
 								channel.id,
 							)}) has been removed from the list of channels that bots can trigger highlights for!`,
 						),
 					],
-					ephemeral: true,
+					flags: EphemeralComponentsV2Flags,
 				},
 			}),
 		);
@@ -231,14 +235,14 @@ export class BotParsingCommand extends Subcommand {
 					guildId: interaction.guildId,
 					receivedFromMessage: false,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								`This server has no channels that bots can trigger highlights for!\n\nAs a reminder, you can add up to ${bold(
 									inlineCode(`${guildSettings.channelWithBotParsingsAllowed}`),
 								)} channels to this list!`,
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -267,28 +271,28 @@ export class BotParsingCommand extends Subcommand {
 				guildId: interaction.guildId,
 				receivedFromMessage: false,
 				options: {
-					embeds: [
-						createInfoEmbed(
-							[
-								`This server has ${bold(
-									inlineCode(`${guildSettings.channelsWithBotParsing.length}`),
-								)} ${pluralize(
-									guildSettings.channelsWithBotParsing.length,
-									'channel',
-									'channels',
-								)} that bots can trigger highlights for!`,
-								'',
-								`Here's the list of channels:`,
-								'',
-								channels.join('\n'),
-								'',
-								`There ${pluralize(availableSlots, 'is', 'are')} ${bold(
-									inlineCode(`${availableSlots}`),
-								)} more ${pluralize(availableSlots, 'slot', 'slots')} available!`,
-							].join('\n'),
-						),
+					components: [
+						createInfoContainer(
+							`This server has ${bold(
+								inlineCode(`${guildSettings.channelsWithBotParsing.length}`),
+							)} ${pluralize(
+								guildSettings.channelsWithBotParsing.length,
+								'channel',
+								'channels',
+							)} that bots can trigger highlights for!`,
+						)
+							.addSeparatorComponents(createSeparator())
+							.addTextDisplayComponents(createText(createSubheading('Channels'), ...channels))
+							.addSeparatorComponents(createSeparator())
+							.addTextDisplayComponents(
+								createText(
+									`-# There ${pluralize(availableSlots, 'is', 'are')} ${bold(
+										inlineCode(`${availableSlots}`),
+									)} more ${pluralize(availableSlots, 'slot', 'slots')} available!`,
+								),
+							),
 					],
-					ephemeral: true,
+					flags: EphemeralComponentsV2Flags,
 				},
 			}),
 		);
@@ -299,7 +303,7 @@ export class BotParsingCommand extends Subcommand {
 			botParsing
 				.setName(this.name)
 				.setDescription(this.description)
-				.setDMPermission(false)
+				.setContexts(InteractionContextType.Guild)
 				.setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
 				.addSubcommand((add) =>
 					add

@@ -7,6 +7,7 @@ import {
 	ApplicationCommandType,
 	ButtonBuilder,
 	ButtonStyle,
+	InteractionContextType,
 	bold,
 	inlineCode,
 	quote,
@@ -17,8 +18,16 @@ import {
 	GloballyIgnoredUsersClearIdFactory,
 } from '#customIds/globally-ignored-users';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
+import {
+	resolveReplyFlags,
+	NoMentions,
+	createInfoContainer,
+	createSeparator,
+	createSubheading,
+	createText,
+} from '#utils/components';
 import { getDatabaseUser } from '#utils/db';
-import { createInfoEmbed } from '#utils/embeds';
+import { createGloballyIgnoredUsersPage } from '#utils/globallyIgnoredUsers';
 import { Emojis, HelpDetailedDescriptionReplacers, resolveUserIdFromMessageOrInteraction } from '#utils/misc';
 import type { HelpCommand } from '../Miscellaneous/help.js';
 
@@ -61,6 +70,7 @@ import type { HelpCommand } from '../Miscellaneous/help.js';
 			inlineCode(`${HelpDetailedDescriptionReplacers.UserMention} globally-ignored-users clear`),
 		)}`,
 	].join('\n'),
+	preconditions: ['UserNotOptedOut'],
 	aliases: ['global_block', 'global_ignore', 'global-block'],
 	generateUnderscoreLessAliases: true,
 })
@@ -68,27 +78,27 @@ export class GlobalBlockCommand extends Subcommand {
 	public subcommandMappings: SubcommandMappingArray = [
 		{
 			name: 'add',
-			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction<'cached'>) => {
+			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction) => {
 				const user = interaction.options.getUser('user', true);
 
 				return this.addSubcommand(interaction, [user], false);
 			},
-			messageRun: async (message: Message<true>, args) => {
+			messageRun: async (message: Message, args) => {
 				const resolved = await this.resolveMessageArgs(args);
 
 				if (resolved.length === 0) {
 					await message.reply(
 						withDeprecationWarningForMessageCommands({
 							commandName: this.name,
-							guildId: message.guildId!,
+							guildId: message.guildId,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user to add to your global ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: resolveReplyFlags(message),
 							},
 						}),
 					);
@@ -101,27 +111,27 @@ export class GlobalBlockCommand extends Subcommand {
 		},
 		{
 			name: 'remove',
-			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction<'cached'>) => {
+			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction) => {
 				const user = interaction.options.getUser('user', true);
 
 				return this.removeSubcommand(interaction, [user], false);
 			},
-			messageRun: async (message: Message<true>, args) => {
+			messageRun: async (message: Message, args) => {
 				const resolved = await this.resolveMessageArgs(args);
 
 				if (resolved.length === 0) {
 					await message.reply(
 						withDeprecationWarningForMessageCommands({
 							commandName: this.name,
-							guildId: message.guildId!,
+							guildId: message.guildId,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user to remove from your global ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: resolveReplyFlags(message),
 							},
 						}),
 					);
@@ -134,15 +144,15 @@ export class GlobalBlockCommand extends Subcommand {
 		},
 		{
 			name: 'list',
-			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction<'cached'>) =>
+			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction) =>
 				this.listSubcommand(interaction, false),
-			messageRun: async (message: Message<true>) => this.listSubcommand(message, true),
+			messageRun: async (message: Message) => this.listSubcommand(message, true),
 		},
 		{
 			name: 'clear',
-			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction<'cached'>) =>
+			chatInputRun: async (interaction: Subcommand.ChatInputCommandInteraction) =>
 				this.clearSubcommand(interaction, false),
-			messageRun: async (message: Message<true>) => this.clearSubcommand(message, true),
+			messageRun: async (message: Message) => this.clearSubcommand(message, true),
 		},
 		// Hidden subcommand to show the help menu by default
 		{
@@ -157,7 +167,7 @@ export class GlobalBlockCommand extends Subcommand {
 		},
 	];
 
-	public override async contextMenuRun(interaction: Subcommand.ContextMenuCommandInteraction<'cached'>) {
+	public override async contextMenuRun(interaction: Subcommand.ContextMenuCommandInteraction) {
 		if (!interaction.isUserContextMenuCommand()) {
 			throw new Error('unreachable.');
 		}
@@ -174,7 +184,7 @@ export class GlobalBlockCommand extends Subcommand {
 			serverIgnoreList
 				.setName(this.name)
 				.setDescription(this.description)
-				.setDMPermission(false)
+				.setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
 				.addSubcommand((add) =>
 					add
 						.setName('add')
@@ -199,22 +209,25 @@ export class GlobalBlockCommand extends Subcommand {
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
-			ignoreUser.setName('Globally ignore user').setType(ApplicationCommandType.User).setDMPermission(false),
+			ignoreUser
+				.setName('Globally ignore user')
+				.setType(ApplicationCommandType.User)
+				.setContexts(InteractionContextType.Guild),
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
 			ignoreUser
 				.setName('Remove globally ignored user')
 				.setType(ApplicationCommandType.User)
-				.setDMPermission(false),
+				.setContexts(InteractionContextType.Guild),
 		);
 	}
 
 	private async addSubcommand(
 		messageOrInteraction:
-			| Message<true>
-			| Subcommand.ChatInputCommandInteraction<'cached'>
-			| Subcommand.ContextMenuCommandInteraction<'cached'>,
+			| Message
+			| Subcommand.ChatInputCommandInteraction
+			| Subcommand.ContextMenuCommandInteraction,
 		args: User[],
 		receivedFromMessage: boolean,
 	) {
@@ -226,8 +239,10 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('You need to provide at least one user to add to your ignore list')],
-						ephemeral: true,
+						components: [
+							createInfoContainer('You need to provide at least one user to add to your ignore list'),
+						],
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -274,8 +289,8 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your global ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your global ignore list.')],
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -292,14 +307,18 @@ export class GlobalBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your global ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your global ignore list:');
 
 		if (added.length) {
-			embed.addFields({ name: 'Added', value: added.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Added'), ...added));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Already added', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Already added'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -308,8 +327,9 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: resolveReplyFlags(messageOrInteraction),
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
@@ -317,9 +337,9 @@ export class GlobalBlockCommand extends Subcommand {
 
 	private async removeSubcommand(
 		messageOrInteraction:
-			| Message<true>
-			| Subcommand.ChatInputCommandInteraction<'cached'>
-			| Subcommand.ContextMenuCommandInteraction<'cached'>,
+			| Message
+			| Subcommand.ChatInputCommandInteraction
+			| Subcommand.ContextMenuCommandInteraction,
 		args: User[],
 		receivedFromMessage: boolean,
 	) {
@@ -331,12 +351,12 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								'You need to provide at least one user to remove from your global ignore list',
 							),
 						],
-						ephemeral: true,
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -383,8 +403,8 @@ export class GlobalBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your global ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your global ignore list.')],
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -401,14 +421,18 @@ export class GlobalBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your global ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your global ignore list:');
 
 		if (removed.length) {
-			embed.addFields({ name: 'Removed', value: removed.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Removed'), ...removed));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Not present', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Not present'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -417,15 +441,16 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: resolveReplyFlags(messageOrInteraction),
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
 	}
 
 	private async clearSubcommand(
-		messageOrInteraction: Message<true> | Subcommand.ChatInputCommandInteraction<'cached'>,
+		messageOrInteraction: Message | Subcommand.ChatInputCommandInteraction,
 		receivedFromMessage: boolean,
 	) {
 		const id = resolveUserIdFromMessageOrInteraction(messageOrInteraction);
@@ -436,61 +461,59 @@ export class GlobalBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [createInfoEmbed('Are you sure you want to clear your ignore list?')],
-					ephemeral: true,
 					components: [
-						new ActionRowBuilder<ButtonBuilder>().addComponents(
-							new ButtonBuilder()
-								.setLabel('Confirm')
-								.setStyle(ButtonStyle.Danger)
-								.setCustomId(
-									GloballyIgnoredUsersClearIdFactory.encodeId({
-										userId: id,
-										action: GloballyIgnoredUsersClearCustomIdActions.Confirm,
-									}).unwrap(),
-								)
-								.setEmoji('🧹'),
-							new ButtonBuilder()
-								.setLabel('Cancel')
-								.setStyle(ButtonStyle.Secondary)
-								.setCustomId(
-									GloballyIgnoredUsersClearIdFactory.encodeId({
-										userId: id,
-										action: GloballyIgnoredUsersClearCustomIdActions.Reject,
-									}).unwrap(),
-								)
-								.setEmoji('❌'),
+						createInfoContainer(
+							'Are you sure you want to clear your global ignore list?',
+						).addActionRowComponents(
+							new ActionRowBuilder<ButtonBuilder>().addComponents(
+								new ButtonBuilder()
+									.setLabel('Confirm')
+									.setStyle(ButtonStyle.Danger)
+									.setCustomId(
+										GloballyIgnoredUsersClearIdFactory.encodeId({
+											userId: id,
+											action: GloballyIgnoredUsersClearCustomIdActions.Confirm,
+										}).unwrap(),
+									)
+									.setEmoji('🧹'),
+								new ButtonBuilder()
+									.setLabel('Cancel')
+									.setStyle(ButtonStyle.Secondary)
+									.setCustomId(
+										GloballyIgnoredUsersClearIdFactory.encodeId({
+											userId: id,
+											action: GloballyIgnoredUsersClearCustomIdActions.Reject,
+										}).unwrap(),
+									)
+									.setEmoji('❌'),
+							),
 						),
 					],
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);
 	}
 
 	private async listSubcommand(
-		messageOrInteraction: Message<true> | Subcommand.ChatInputCommandInteraction<'cached'>,
+		messageOrInteraction: Message | Subcommand.ChatInputCommandInteraction,
 		receivedFromMessage: boolean,
 	) {
 		const userId = resolveUserIdFromMessageOrInteraction(messageOrInteraction);
-		const userData = await getDatabaseUser(userId);
+		const page = await createGloballyIgnoredUsersPage(userId, 0);
 
-		if (userData.globallyIgnoredUsers.length === 0) {
-			await messageOrInteraction.reply(
-				withDeprecationWarningForMessageCommands({
-					commandName: this.name,
-					guildId: messageOrInteraction.guildId,
-					receivedFromMessage,
-					options: {
-						embeds: [createInfoEmbed('You are not ignoring any users globally.')],
-						ephemeral: true,
-					},
-				}),
-			);
-
-			return;
-		}
-
-		1;
+		await messageOrInteraction.reply(
+			withDeprecationWarningForMessageCommands({
+				commandName: this.name,
+				guildId: messageOrInteraction.guildId,
+				receivedFromMessage,
+				options: {
+					components: [page ?? createInfoContainer('You are not ignoring any users globally.')],
+					flags: resolveReplyFlags(messageOrInteraction),
+					allowedMentions: NoMentions,
+				},
+			}),
+		);
 	}
 
 	private async resolveMessageArgs(args: Args) {

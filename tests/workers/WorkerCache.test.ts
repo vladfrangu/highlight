@@ -26,7 +26,7 @@ describe('WorkerCache', () => {
 				trigger: 'test',
 			});
 
-			expect(removeTriggerForUserSpy).toReturn();
+			expect(removeTriggerForUserSpy).toHaveReturned();
 		});
 
 		test("given invalid trigger for guild it shouldn't remove anything", () => {
@@ -38,7 +38,7 @@ describe('WorkerCache', () => {
 				trigger: 'test2',
 			});
 
-			expect(removeTriggerForUserSpy).toReturn();
+			expect(removeTriggerForUserSpy).toHaveReturned();
 		});
 	});
 

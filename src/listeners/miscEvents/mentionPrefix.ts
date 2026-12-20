@@ -1,7 +1,8 @@
 import { ApplyOptions } from '@sapphire/decorators';
 import { Events, Listener } from '@sapphire/framework';
 import { bold, inlineCode, italic, type Message } from 'discord.js';
-import { createInfoEmbed } from '#utils/embeds';
+import { resolveCommandMention } from '#utils/commandMentions';
+import { ComponentsV2Flags, createColorlessContainer, createText } from '#utils/components';
 
 const phrases = [
 	"It's dangerous to go alone, let me help you...",
@@ -23,22 +24,21 @@ const amnesia = 'Well...this is awkward, I forgot the phrase I was going to say.
 export class MentionPrefixOnly extends Listener<typeof Events.MentionPrefixOnly> {
 	public override async run(message: Message) {
 		const randomEntry = phrases.at(Math.floor(Math.random() * phrases.length)) ?? amnesia;
+		const helpMention = resolveCommandMention('help', message.guildId);
 
 		await message.reply({
-			embeds: [
-				createInfoEmbed(
-					[
-						italic(randomEntry),
-						'',
-						`If you don't remember what commands I have, run my ${bold(
-							inlineCode('/help'),
-						)} slash command!`,
+			components: [
+				createColorlessContainer().addTextDisplayComponents(
+					createText(
+						...(randomEntry ? [italic(randomEntry), ''] : []),
+						`If you don't remember what commands I have, run my ${helpMention} slash command!`,
 						`If that doesn't work, try ${bold(
 							inlineCode(`@${this.container.client.user!.username} help`),
 						)}!`,
-					].join('\n'),
+					),
 				),
 			],
+			flags: ComponentsV2Flags,
 		});
 	}
 }

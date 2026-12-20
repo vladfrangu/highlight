@@ -7,7 +7,16 @@ import { jaroWinkler } from '@skyra/jaro-winkler';
 import type { ApplicationCommandOptionChoiceData, Message } from 'discord.js';
 import { Collection, bold, inlineCode, italic, quote } from 'discord.js';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
-import { createErrorEmbed, createSuccessEmbed } from '#utils/embeds';
+import { resolveCommandMention } from '#utils/commandMentions';
+import {
+	resolveReplyFlags,
+	createErrorContainer,
+	createHeading,
+	createSeparator,
+	createSubheading,
+	createSuccessContainer,
+	createText,
+} from '#utils/components';
 import { Emojis, HelpDetailedDescriptionReplacers, orList } from '#utils/misc';
 
 const randomMissingPermissionMessages = [
@@ -219,18 +228,20 @@ export class HelpCommand extends Command {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage: isMessage,
 					options: {
-						embeds: [
-							createErrorEmbed(
+						components: [
+							createErrorContainer(
 								`${
 									empathyChance
 										? '🍌 Not even the empathy banana knows of a command called'
 										: "👀 I don't know of a command called"
-								} ${bold(inlineCode(input))}. Try running ${bold(
-									inlineCode('/help'),
+								} ${bold(inlineCode(input))}.`,
+								`Try running ${resolveCommandMention(
+									this.name,
+									messageOrInteraction.guildId,
 								)} to see all available commands!`,
 							),
 						],
-						ephemeral: true,
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -238,7 +249,7 @@ export class HelpCommand extends Command {
 			return;
 		}
 
-		const list = orList.format(matches.map((cmd) => bold(inlineCode(cmd.name))));
+		const list = orList.format(matches.map((cmd) => resolveCommandMention(cmd.name, messageOrInteraction.guildId)));
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
@@ -246,16 +257,17 @@ export class HelpCommand extends Command {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
 				options: {
-					embeds: [
-						createErrorEmbed(
+					components: [
+						createErrorContainer(
 							`${
 								empathyChance
 									? "🍌 The magnifier broke, but fear not! Empathy banana is here to let you know that I couldn't find a command called"
 									: "🔎 I couldn't find a command called"
-							} ${bold(inlineCode(input))}. Maybe one of these match your search: ${list}`,
+							} ${bold(inlineCode(input))}.`,
+							`Maybe one of these match your search: ${list}`,
 						),
 					],
-					ephemeral: true,
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);
@@ -337,8 +349,8 @@ export class HelpCommand extends Command {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage: isMessage,
 					options: {
-						embeds: [createErrorEmbed(randomMessage)],
-						ephemeral: true,
+						components: [createErrorContainer(randomMessage)],
+						flags: resolveReplyFlags(messageOrInteraction),
 					},
 				}),
 			);
@@ -346,7 +358,10 @@ export class HelpCommand extends Command {
 			return;
 		}
 
-		const description = [command.description];
+		const container = createSuccessContainer(
+			createHeading(`/${command.name}`, `${command.category ?? 'Category-less'} Command`),
+			command.description,
+		);
 
 		if (command.detailedDescription) {
 			const final = (command.detailedDescription as string).replaceAll(
@@ -354,41 +369,41 @@ export class HelpCommand extends Command {
 				`@${this.container.client.user!.username}`,
 			);
 
-			description.push('', bold('📝 | Usage examples'), '', final);
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('📝 Usage examples'), final));
 		}
 
-		const responseEmbed = createSuccessEmbed(description.join('\n')).setTitle(
-			`/${command.name} - ${command.category ?? 'Category-less'} Command`,
-		);
-
-		if (['-', '_'].some((char) => command.name.includes(char))) {
-			responseEmbed.addFields({
-				name: 'A note about message based commands and dashes/underscores',
-				value: `Since the command name includes a ${bold(inlineCode('-'))} or ${bold(
-					inlineCode('_'),
-				)}, the dashes/underscores are optional in the command name when using message commands. (for example ${bold(
-					inlineCode(command.name),
-				)} can be used as ${bold(inlineCode(command.name.replaceAll(/[_-]/g, '')))} too)`,
-			});
-		}
+		// TODO: we are dropping msg commands anyways, to be determined if we keep this
+		// if (['-', '_'].some((char) => command.name.includes(char))) {
+		// 	container
+		// 		.addSeparatorComponents(createSeparator())
+		// 		.addTextDisplayComponents(
+		// 			createText(
+		// 				createSubheading('A note about message based commands and dashes/underscores'),
+		// 				`Since the command name includes a ${bold(inlineCode('-'))} or ${bold(
+		// 					inlineCode('_'),
+		// 				)}, the dashes/underscores are optional in the command name when using message commands. (for example ${bold(
+		// 					inlineCode(command.name),
+		// 				)} can be used as ${bold(inlineCode(command.name.replaceAll(/[_-]/g, '')))} too)`,
+		// 			),
+		// 		);
+		// }
 
 		const supportsMessageCommands = command.supportsMessageCommands();
 		const supportsChatInputCommands = command.supportsChatInputCommands();
 
 		if (supportsMessageCommands && !supportsChatInputCommands) {
-			responseEmbed.addFields({
-				name: '⚠️ Warning ⚠️',
-				value: `This command can only be ran via messages (invoke it by using ${bold(
-					inlineCode(`@${this.container.client.user!.username} ${command.name}`),
-				)})`,
-			});
-		} else if (!supportsMessageCommands && supportsChatInputCommands) {
-			responseEmbed.addFields({
-				name: '⚠️ Warning ⚠️',
-				value: `This command can only be ran via ${
-					Emojis.ChatInputCommands
-				} chat input commands (invoke it by using ${bold(inlineCode(`/${command.name}`))})`,
-			});
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(
+					createText(
+						createSubheading('⚠️ Warning ⚠️'),
+						`This command can only be ran via messages (invoke it by using ${bold(
+							inlineCode(`@${this.container.client.user!.username} ${command.name}`),
+						)})`,
+					),
+				);
 		}
 
 		await messageOrInteraction.reply(
@@ -397,8 +412,8 @@ export class HelpCommand extends Command {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
 				options: {
-					ephemeral: true,
-					embeds: [responseEmbed],
+					components: [container],
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);
@@ -433,21 +448,35 @@ export class HelpCommand extends Command {
 
 		const sorted = categoryAndCommands.sorted((_, __, catA, catB) => catA.localeCompare(catB));
 
-		const embed = createSuccessEmbed(
+		const container = createSuccessContainer(
 			`Here is a list of all commands you can run in this server! You can run ${bold(
 				inlineCode('/help <command-name>'),
 			)} to find out more about each command. 🎉`,
 		);
 
 		for (const [category, commands] of sorted.entries()) {
-			embed.addFields({
-				name: `${category} Commands`,
-				value: commands
-					.sort((a, b) => a.name.localeCompare(b.name))
-					.map((command) => `${bold(inlineCode(`/${command.name}`))} - ${command.description}`)
-					.join('\n'),
-			});
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(
+					createText(
+						createSubheading(`${category} Commands`),
+						...commands
+							.sort((a, b) => a.name.localeCompare(b.name))
+							.map((command) => `- ${bold(inlineCode(`/${command.name}`))} - ${command.description}`),
+					),
+				);
 		}
+
+		container
+			.addSeparatorComponents(createSeparator())
+			.addTextDisplayComponents(
+				createText(
+					`-# The Terms of Service and the Privacy Policy are linked in ${resolveCommandMention(
+						'support',
+						messageOrInteraction.guildId,
+					)} and ${resolveCommandMention('highlight', messageOrInteraction.guildId, 'info')}.`,
+				),
+			);
 
 		await messageOrInteraction.reply(
 			withDeprecationWarningForMessageCommands({
@@ -455,8 +484,8 @@ export class HelpCommand extends Command {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage: isMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: resolveReplyFlags(messageOrInteraction),
 				},
 			}),
 		);

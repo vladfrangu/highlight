@@ -6,6 +6,7 @@ import {
 	ApplicationCommandType,
 	ButtonBuilder,
 	ButtonStyle,
+	InteractionContextType,
 	ChannelType,
 	bold,
 	channelMention,
@@ -17,9 +18,17 @@ import {
 import type { Message, ForumChannel, GuildTextBasedChannel, User } from 'discord.js';
 import { ServerIgnoreListClearCustomIdActions, ServerIgnoreListClearIdFactory } from '#customIds/server-ignore-list';
 import { withDeprecationWarningForMessageCommands } from '#hooks/withDeprecationWarningForMessageCommands';
+import {
+	EphemeralComponentsV2Flags,
+	NoMentions,
+	createInfoContainer,
+	createSeparator,
+	createSubheading,
+	createText,
+} from '#utils/components';
 import { getDatabaseMember } from '#utils/db';
-import { createInfoEmbed } from '#utils/embeds';
 import { Emojis, HelpDetailedDescriptionReplacers, resolveUserIdFromMessageOrInteraction } from '#utils/misc';
+import { createServerIgnoreListPage } from '#utils/serverIgnoreList';
 import type { HelpCommand } from '../Miscellaneous/help.js';
 
 type AllowedChannel = ForumChannel | GuildTextBasedChannel;
@@ -78,7 +87,7 @@ const allowedChannelTypes = [
 			inlineCode(`${HelpDetailedDescriptionReplacers.UserMention} server-ignore-list clear`),
 		)}`,
 	].join('\n'),
-	preconditions: ['GuildOnly'],
+	preconditions: ['GuildOnly', 'UserNotOptedOut'],
 	aliases: ['block', 'block-list', 'block_list', 'server_ignore_list'],
 	generateDashLessAliases: true,
 	generateUnderscoreLessAliases: true,
@@ -97,12 +106,12 @@ export class ServerBlockCommand extends Subcommand {
 							guildId: interaction.guildId,
 							receivedFromMessage: false,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user or channel to add to your ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -122,12 +131,12 @@ export class ServerBlockCommand extends Subcommand {
 							guildId: message.guildId!,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user or channel to add to your ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -150,12 +159,12 @@ export class ServerBlockCommand extends Subcommand {
 							guildId: interaction.guildId,
 							receivedFromMessage: false,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user or channel to remove from your ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -175,12 +184,12 @@ export class ServerBlockCommand extends Subcommand {
 							guildId: message.guildId!,
 							receivedFromMessage: true,
 							options: {
-								embeds: [
-									createInfoEmbed(
+								components: [
+									createInfoContainer(
 										'You need to provide at least one user or channel to remove from your ignore list',
 									),
 								],
-								ephemeral: true,
+								flags: EphemeralComponentsV2Flags,
 							},
 						}),
 					);
@@ -221,7 +230,13 @@ export class ServerBlockCommand extends Subcommand {
 			throw new Error('unreachable.');
 		}
 
-		return this.addSubcommand(interaction, [{ type: 'user', value: interaction.targetUser }], false);
+		const args: BlockArgument[] = [{ type: 'user', value: interaction.targetUser }];
+
+		if (interaction.commandName.toLowerCase().includes('remove')) {
+			return this.removeSubcommand(interaction, args, false);
+		}
+
+		return this.addSubcommand(interaction, args, false);
 	}
 
 	public override registerApplicationCommands(registry: Subcommand.Registry) {
@@ -229,7 +244,7 @@ export class ServerBlockCommand extends Subcommand {
 			serverIgnoreList
 				.setName(this.name)
 				.setDescription(this.description)
-				.setDMPermission(false)
+				.setContexts(InteractionContextType.Guild)
 				.addSubcommand((add) =>
 					add
 						.setName('add')
@@ -263,11 +278,17 @@ export class ServerBlockCommand extends Subcommand {
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
-			ignoreUser.setName('Ignore user').setType(ApplicationCommandType.User).setDMPermission(false),
+			ignoreUser
+				.setName('Ignore user')
+				.setType(ApplicationCommandType.User)
+				.setContexts(InteractionContextType.Guild),
 		);
 
 		registry.registerContextMenuCommand((ignoreUser) =>
-			ignoreUser.setName('Remove ignored user').setType(ApplicationCommandType.User).setDMPermission(false),
+			ignoreUser
+				.setName('Remove ignored user')
+				.setType(ApplicationCommandType.User)
+				.setContexts(InteractionContextType.Guild),
 		);
 	}
 
@@ -287,12 +308,12 @@ export class ServerBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								'You need to provide at least one user or channel to add to your ignore list',
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -359,8 +380,8 @@ export class ServerBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your ignore list.')],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -388,14 +409,18 @@ export class ServerBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your ignore list:');
 
 		if (added.length) {
-			embed.addFields({ name: 'Added', value: added.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Added'), ...added));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Already added', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Already added'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -404,8 +429,9 @@ export class ServerBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
@@ -427,12 +453,12 @@ export class ServerBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [
-							createInfoEmbed(
+						components: [
+							createInfoContainer(
 								'You need to provide at least one user or channel to remove from your ignore list',
 							),
 						],
-						ephemeral: true,
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -499,8 +525,8 @@ export class ServerBlockCommand extends Subcommand {
 					guildId: messageOrInteraction.guildId,
 					receivedFromMessage,
 					options: {
-						embeds: [createInfoEmbed('There were no changes done to your ignore list.')],
-						ephemeral: true,
+						components: [createInfoContainer('There were no changes done to your ignore list.')],
+						flags: EphemeralComponentsV2Flags,
 					},
 				}),
 			);
@@ -528,14 +554,18 @@ export class ServerBlockCommand extends Subcommand {
 			});
 		}
 
-		const embed = createInfoEmbed(['Here are the changes done to your ignore list:'].join('\n'));
+		const container = createInfoContainer('Here are the changes done to your ignore list:');
 
 		if (removed.length) {
-			embed.addFields({ name: 'Removed', value: removed.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Removed'), ...removed));
 		}
 
 		if (ignored.length) {
-			embed.addFields({ name: 'Not present', value: ignored.join('\n') });
+			container
+				.addSeparatorComponents(createSeparator())
+				.addTextDisplayComponents(createText(createSubheading('Not present'), ...ignored));
 		}
 
 		await messageOrInteraction.reply(
@@ -544,8 +574,9 @@ export class ServerBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [embed],
-					ephemeral: true,
+					components: [container],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
 				},
 			}),
 		);
@@ -563,32 +594,33 @@ export class ServerBlockCommand extends Subcommand {
 				guildId: messageOrInteraction.guildId,
 				receivedFromMessage,
 				options: {
-					embeds: [createInfoEmbed('Are you sure you want to clear your ignore list?')],
-					ephemeral: true,
 					components: [
-						new ActionRowBuilder<ButtonBuilder>().addComponents(
-							new ButtonBuilder()
-								.setLabel('Confirm')
-								.setStyle(ButtonStyle.Danger)
-								.setCustomId(
-									ServerIgnoreListClearIdFactory.encodeId({
-										userId: id,
-										action: ServerIgnoreListClearCustomIdActions.Confirm,
-									}).unwrap(),
-								)
-								.setEmoji('🧹'),
-							new ButtonBuilder()
-								.setLabel('Cancel')
-								.setStyle(ButtonStyle.Secondary)
-								.setCustomId(
-									ServerIgnoreListClearIdFactory.encodeId({
-										userId: id,
-										action: ServerIgnoreListClearCustomIdActions.Reject,
-									}).unwrap(),
-								)
-								.setEmoji('❌'),
+						createInfoContainer('Are you sure you want to clear your ignore list?').addActionRowComponents(
+							new ActionRowBuilder<ButtonBuilder>().addComponents(
+								new ButtonBuilder()
+									.setLabel('Confirm')
+									.setStyle(ButtonStyle.Danger)
+									.setCustomId(
+										ServerIgnoreListClearIdFactory.encodeId({
+											userId: id,
+											action: ServerIgnoreListClearCustomIdActions.Confirm,
+										}).unwrap(),
+									)
+									.setEmoji('🧹'),
+								new ButtonBuilder()
+									.setLabel('Cancel')
+									.setStyle(ButtonStyle.Secondary)
+									.setCustomId(
+										ServerIgnoreListClearIdFactory.encodeId({
+											userId: id,
+											action: ServerIgnoreListClearCustomIdActions.Reject,
+										}).unwrap(),
+									)
+									.setEmoji('❌'),
+							),
 						),
 					],
+					flags: EphemeralComponentsV2Flags,
 				},
 			}),
 		);
@@ -599,25 +631,22 @@ export class ServerBlockCommand extends Subcommand {
 		receivedFromMessage: boolean,
 	) {
 		const userId = resolveUserIdFromMessageOrInteraction(messageOrInteraction);
-		const member = await getDatabaseMember(messageOrInteraction.guildId, userId);
+		const page = await createServerIgnoreListPage(messageOrInteraction.guildId, userId, 0);
 
-		if (member.ignoredUsers.length === 0 && member.ignoredChannels.length === 0) {
-			await messageOrInteraction.reply(
-				withDeprecationWarningForMessageCommands({
-					commandName: this.name,
-					guildId: messageOrInteraction.guildId,
-					receivedFromMessage,
-					options: {
-						embeds: [createInfoEmbed('You are not ignoring any users or channels from this server.')],
-						ephemeral: true,
-					},
-				}),
-			);
-
-			return;
-		}
-
-		1;
+		await messageOrInteraction.reply(
+			withDeprecationWarningForMessageCommands({
+				commandName: this.name,
+				guildId: messageOrInteraction.guildId,
+				receivedFromMessage,
+				options: {
+					components: [
+						page ?? createInfoContainer('You are not ignoring any users or channels from this server.'),
+					],
+					flags: EphemeralComponentsV2Flags,
+					allowedMentions: NoMentions,
+				},
+			}),
+		);
 	}
 
 	private resolveChatInputCommandArgs(interaction: Subcommand.ChatInputCommandInteraction<'cached'>) {
