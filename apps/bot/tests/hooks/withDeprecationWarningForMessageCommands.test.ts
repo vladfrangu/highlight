@@ -98,7 +98,7 @@ const authButton = new ButtonBuilder()
 	.setEmoji('🤖');
 
 const noticeLines = [
-	'# -# Did you know?',
+	'### Did you know?',
 	`-# Message commands are ${bold('deprecated')}. Use ${chatInputApplicationCommandMention('test', '100')} instead.`,
 ];
 

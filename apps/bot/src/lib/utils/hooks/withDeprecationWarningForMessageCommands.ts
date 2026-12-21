@@ -22,7 +22,7 @@ export function createDeprecationNotice(
 	guildId: string | null = null,
 ) {
 	return createText(
-		'# -# Did you know?',
+		'### Did you know?',
 		`-# Message commands are ${bold('deprecated')}. Use ${resolveCommandMention(commandName, guildId)} instead.`,
 		...(reauthorizeUrl ? [`-# Slash commands not showing up? ${bold('Re-authorize')} me and try again.`] : []),
 	);
