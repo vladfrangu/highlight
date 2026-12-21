@@ -46,10 +46,10 @@ interface HistoryEntry {
 	url: string;
 }
 
-function createJumpButton(url: string, label?: string) {
-	const button = new ButtonBuilder().setEmoji('👀').setStyle(ButtonStyle.Link).setURL(url);
+function createJumpButton(url: string) {
+	const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel('Link');
 
-	return label ? button.setLabel(label) : button;
+	return button;
 }
 
 type DBReturn = {
@@ -409,7 +409,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			databaseMember.notification_style,
 		);
 		const messageAuthorTag = contents.author ? getUserTag(messageThatTriggered.author) : UnknownUserTag;
-		const jumpButton = createJumpButton(messageThatTriggered.url, 'Jump to message');
+		const jumpButton = createJumpButton(messageThatTriggered.url);
 
 		const summary = [
 			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
@@ -450,7 +450,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				.addTextDisplayComponents(createText('### 💬 Context'));
 
 			for (const { authorTag, createdAt, snippet, url } of channelHistory) {
-				const title = `${time(createdAt, TimestampStyles.LongDateShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
+				const title = `${time(createdAt, TimestampStyles.ShortDateShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
 
 				container
 					.addSeparatorComponents(createSeparator())
@@ -465,7 +465,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				.addSectionComponents(
 					createSection(
 						jumpButton,
-						`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.LongDateShortTime)} ${messageAuthorTag}`,
+						`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateShortTime)} ${messageAuthorTag}`,
 						truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
 					),
 				);
@@ -493,7 +493,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 
 		if (contents.author) {
 			ignoreRow.addComponents(
-				ignoreButton(HighlightIgnoreCustomIdActions.User, 'Ignore user here', '🙈'),
+				ignoreButton(HighlightIgnoreCustomIdActions.User, 'Ignore user in server', '🙈'),
 				ignoreButton(HighlightIgnoreCustomIdActions.UserGlobally, 'Ignore user globally', '🌐'),
 			);
 		}

@@ -209,8 +209,8 @@ describe('notification context', () => {
 
 describe('notification contents', () => {
 	const authorId = '424242';
-	const authorTag = `User ${authorId}`;
-	const contextAuthorTag = 'User 31';
+	const authorTag = `@user${authorId}`;
+	const contextAuthorTag = '@user31';
 	const parsedContent = `someone said ${trigger}`;
 	const jumpUrl = `https://discord.com/channels/${guildId}/${channelId}/999`;
 
