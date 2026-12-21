@@ -47,7 +47,7 @@ interface HistoryEntry {
 }
 
 function createJumpButton(url: string) {
-	const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel('Link');
+	const button = new ButtonBuilder().setStyle(ButtonStyle.Link).setURL(url).setLabel('View');
 
 	return button;
 }
