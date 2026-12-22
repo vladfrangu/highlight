@@ -43,7 +43,6 @@ interface HistoryEntry {
 	authorTag: string;
 	createdAt: Date;
 	snippet: string;
-	url: string;
 }
 
 function createJumpButton(url: string) {
@@ -230,7 +229,6 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			authorTag: getUserTag(message.author),
 			createdAt: message.createdAt,
 			snippet,
-			url: message.url,
 		};
 	}
 
@@ -449,26 +447,22 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
 				.addTextDisplayComponents(createText('### 💬 Context'));
 
-			for (const { authorTag, createdAt, snippet, url } of channelHistory) {
+			for (const { authorTag, createdAt, snippet } of channelHistory) {
 				const title = `${time(createdAt, TimestampStyles.ShortDateShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
 
-				container
-					.addSeparatorComponents(createSeparator())
-					.addSectionComponents(createSection(createJumpButton(url), `-# ${title}`, snippet));
+				container.addTextDisplayComponents(createText(`-# ${title}`, snippet));
 			}
 		}
 
 		// Step 6.3: Add the highlighted message, set apart from the history with a larger gap and a jump button
 		if (!contents.linkOnly) {
-			container
-				.addSeparatorComponents(createSeparator(SeparatorSpacingSize.Large))
-				.addSectionComponents(
-					createSection(
-						jumpButton,
-						`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateShortTime)} ${messageAuthorTag}`,
-						truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
-					),
-				);
+			container.addSectionComponents(
+				createSection(
+					jumpButton,
+					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateShortTime)} ${messageAuthorTag}`,
+					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
+				),
+			);
 		}
 
 		// Step 6.4: Offer one-way ignore shortcuts. The user ones are left out when the author is hidden
