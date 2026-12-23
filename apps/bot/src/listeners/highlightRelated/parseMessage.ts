@@ -410,7 +410,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 		const jumpButton = createJumpButton(messageThatTriggered.url);
 
 		const summary = [
-			`## 🔔 Highlight in ${messageThatTriggered.guild.name}`,
+			`## Highlight in ${messageThatTriggered.guild.name}`,
 			`- ${bold(workerType === WorkerType.Word ? 'Word' : 'Regular expression')}: ${createInlineCode(
 				truncate(highlightResult.trigger, 500),
 			)}`,
@@ -448,7 +448,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 				.addTextDisplayComponents(createText('### 💬 Context'));
 
 			for (const { authorTag, createdAt, snippet } of channelHistory) {
-				const title = `${time(createdAt, TimestampStyles.ShortDateShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
+				const title = `${time(createdAt, TimestampStyles.ShortTime)} ${contents.author ? authorTag : UnknownUserTag}`;
 
 				container.addTextDisplayComponents(createText(`-# ${title}`, snippet));
 			}
@@ -459,7 +459,7 @@ export class HighlightParser extends Listener<typeof Events.MessageCreate> {
 			container.addSectionComponents(
 				createSection(
 					jumpButton,
-					`### 🔔 ${time(messageThatTriggered.createdAt, TimestampStyles.ShortDateShortTime)} ${messageAuthorTag}`,
+					`### ${time(messageThatTriggered.createdAt, TimestampStyles.ShortTime)} ${messageAuthorTag}`,
 					truncate(highlightResult.parsedContent, HighlightedContentMaxLength),
 				),
 			);
